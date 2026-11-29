@@ -53,8 +53,12 @@ not collide with reserved core namespaces.
 
 ## Installation
 
+The package is named `aiauditlog`, the command it installs is `aiaudit`, and the
+Python import is `ai_audit_log`.
+
 ```powershell
 python -m pip install aiauditlog
+aiaudit --version
 ```
 
 For development:

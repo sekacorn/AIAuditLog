@@ -1,5 +1,8 @@
 # CLI
 
+The command is `aiaudit`, installed by `pip install aiauditlog`. Run each
+command below as `aiaudit <command>`, for example `aiaudit verify LOG`.
+
 Commands:
 
 - `validate EVENT`: validate one event JSON file.
