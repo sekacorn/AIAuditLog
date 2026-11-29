@@ -116,7 +116,11 @@ rotated files before verification.
 
 The default mode is `minimal`: identifiers, metadata, hashes, counts, outcomes,
 and policy evidence are preserved, while prompts, responses, and common secret
-keys are redacted. `balanced` may keep short configured excerpts.
+keys are redacted. `balanced` may keep short configured excerpts. It masks
+`subject_id` and `evidence_observer` and redacts `raw_*` fields by default,
+both in `PrivacyProfile.balanced()` and in a profile file that sets
+`mode: balanced`. A file's own `mask_fields` and `redact_fields` add to those
+defaults.
 `full-content` requires explicit opt-in and can expose sensitive data.
 
 ## Checkpoints And Signatures
