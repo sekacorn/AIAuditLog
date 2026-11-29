@@ -32,7 +32,8 @@ carries the evidence fields. Version `1.1` adds two optional fields:
   producer that builds the event sets it. AIAuditLog never infers it.
 - `evidence_observer`: an optional name for the observer, 1 to 256 printable
   characters, allowed only with `independent`. Privacy profiles may redact,
-  mask, hash or omit it, and the built-in balanced profile masks it by default.
+  mask, hash or omit it. The balanced mode masks it by default, both in
+  `PrivacyProfile.balanced()` and in a profile file that sets `mode: balanced`.
   Redaction never changes a top-level `evidence_source`, even under catch-all
   patterns such as `*`.
 

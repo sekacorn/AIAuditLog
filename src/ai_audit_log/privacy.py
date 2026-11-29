@@ -27,6 +27,11 @@ _EVIDENCE_SOURCE_FIELD = "evidence_source"
 """Top-level event field that redaction never touches (an attested claim, not data)."""
 _EVIDENCE_OBSERVER_FIELD = "evidence_observer"
 
+_BALANCED_REDACT_FIELDS: tuple[str, ...] = ("*.raw_*",)
+_BALANCED_MASK_FIELDS: tuple[str, ...] = ("*.subject_id", _EVIDENCE_OBSERVER_FIELD)
+"""Defaults of the balanced mode, shared by ``PrivacyProfile.balanced()`` and
+profile files that declare ``mode: balanced``."""
+
 _PROFILE_KEYS = {
     "mode",
     "replacement",
@@ -41,6 +46,12 @@ _PROFILE_KEYS = {
     "redact_classified_payloads",
     "safe_excerpt_chars",
 }
+
+
+def _with_defaults(defaults: tuple[str, ...], extra: tuple[str, ...]) -> tuple[str, ...]:
+    """Return ``defaults`` followed by the entries of ``extra`` not already in it."""
+
+    return defaults + tuple(dict.fromkeys(item for item in extra if item not in defaults))
 
 
 class _UniqueKeySafeLoader(yaml.SafeLoader):
@@ -164,14 +175,22 @@ class PrivacyProfile:
         safe_excerpt_chars = loaded.get("safe_excerpt_chars", 160)
         if type(safe_excerpt_chars) is not int:
             raise ValueError("safe_excerpt_chars must be an integer")
+        mode = PrivacyMode(string("mode", PrivacyMode.MINIMAL.value))
+        redact_fields = strings("redact_fields", [])
+        mask_fields = strings("mask_fields", [])
+        if mode is PrivacyMode.BALANCED:
+            # A file that says "balanced" gets the same defaults as
+            # PrivacyProfile.balanced(); its own lists add to them.
+            redact_fields = _with_defaults(_BALANCED_REDACT_FIELDS, redact_fields)
+            mask_fields = _with_defaults(_BALANCED_MASK_FIELDS, mask_fields)
         return cls(
-            mode=PrivacyMode(string("mode", PrivacyMode.MINIMAL.value)),
+            mode=mode,
             replacement=string("replacement", DEFAULT_REPLACEMENT),
-            redact_fields=strings("redact_fields", []),
+            redact_fields=redact_fields,
             redact_key_patterns=strings("redact_key_patterns", sorted(SECRET_KEYS)),
             hash_fields=strings("hash_fields", []),
             hash_salt=string("hash_salt", ""),
-            mask_fields=strings("mask_fields", []),
+            mask_fields=mask_fields,
             allow_full_content=boolean("allow_full_content", False),
             omit_fields=strings("omit_fields", []),
             classification_redact=strings("classification_redact", ["restricted"]),
@@ -191,8 +210,8 @@ class PrivacyProfile:
 
         return cls(
             mode=PrivacyMode.BALANCED,
-            redact_fields=("*.raw_*",),
-            mask_fields=("*.subject_id", _EVIDENCE_OBSERVER_FIELD),
+            redact_fields=_BALANCED_REDACT_FIELDS,
+            mask_fields=_BALANCED_MASK_FIELDS,
         )
 
     @classmethod
