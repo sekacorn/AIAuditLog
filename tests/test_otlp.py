@@ -636,6 +636,11 @@ def test_url_outputs_are_rejected_and_nothing_is_written(
         ("https:\\x.test\\y", True),  # Windows Path("https://x.test/y")
         ("file:/etc/passwd", True),
         ("s3://bucket/key", True),
+        ("//server/share/out.jsonl", True),  # UNC, POSIX spelling
+        ("\\\\server\\share\\out.jsonl", True),  # UNC, Windows spelling
+        ("\\/server/share/out.jsonl", True),  # mixed separators
+        ("\\\\?\\UNC\\server\\share\\out.jsonl", True),  # extended-length UNC
+        ("\\\\.\\pipe\\out", True),  # device path
         ("C:\\tmp\\out.jsonl", False),
         ("C:/tmp/out.jsonl", False),
         ("out.jsonl", False),
@@ -650,6 +655,21 @@ def test_local_path_check(value: str, rejected: bool) -> None:
             local_path(value, "output")
     else:
         assert local_path(value, "output") == Path(value)
+
+
+@pytest.mark.parametrize("target", ["//server.invalid/share/out.jsonl", "\\\\server.invalid\\share\\out.jsonl"])
+def test_unc_outputs_are_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str) -> None:
+    monkeypatch.chdir(tmp_path)
+    source = FIXTURES / "model-tool-agent.jsonl"
+    for output in (target, Path(target)):
+        with pytest.raises(ValueError, match="network"):
+            export_otlp(_events("model-tool-agent.jsonl"), output=output, source_path=source)
+    result = RUNNER.invoke(app, ["export-otlp", str(source), "--output", target])
+    assert result.exit_code != 0
+    assert "network" in result.output
+    result = RUNNER.invoke(app, ["export-otlp", target, "--output", "out.jsonl"])
+    assert result.exit_code != 0
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_unknown_signal_is_rejected(tmp_path: Path) -> None:

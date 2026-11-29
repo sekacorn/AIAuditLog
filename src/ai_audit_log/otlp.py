@@ -674,12 +674,19 @@ def _sha256_file(path: Path) -> str:
 _URL_LIKE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*:[\\/]")
 # A Windows drive letter ("C:\..." or "C:/...") is a local path, not a scheme.
 _WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:[\\/]")
+# Two leading separators in any mix: a UNC share ("//server/share",
+# "\\server\share") or a Windows device path ("\\?\...", "\\.\..."). The
+# exporter promises local output, so network shares are refused, and device
+# paths are refused with them because "\\?\UNC\..." is a share too.
+_UNC_RE = re.compile(r"^[\\/]{2}")
 
 
 def _reject_url(path: Path | str, label: str) -> None:
     text = str(path)
     if "://" in text or (_URL_LIKE_RE.match(text) and not _WINDOWS_DRIVE_RE.match(text)):
         raise ValueError(f"{label} must be a local file path, not a URL")
+    if _UNC_RE.match(text):
+        raise ValueError(f"{label} must be a local file path, not a network (UNC) or device path")
 
 
 def local_path(value: str, label: str) -> Path:

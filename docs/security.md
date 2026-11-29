@@ -31,6 +31,13 @@ substrings (tokens, `Bearer` values, `password=` pairs, webhook and token path
 segments) from every exported string, and strips userinfo, `;params`,
 query strings and fragments from URL-shaped values.
 
+The exporter's input, `--output` and `--profile` must be local file paths. It
+rejects URLs (anything shaped `scheme:/` or `scheme:\` other than a Windows
+drive letter) and network paths: UNC shares (`//server/share/...`,
+`\\server\share\...`) and Windows device paths (`\\?\...`, `\\.\...`).
+It checks the path text only. A mapped network drive letter or a symlink that
+points at a network location looks local and is not detected.
+
 Privacy controls are deterministic but not perfect. Secret detection is based
 on configurable key names and patterns. Full-content mode is explicit opt-in and
 may expose sensitive data. The redactor does not infer every credential or
