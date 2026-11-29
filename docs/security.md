@@ -22,6 +22,22 @@ Digest projection excludes the event's own digest and signatures. SHA-256 is
 the required digest algorithm and digests are formatted as
 `sha256:<lowercase-hex>`.
 
+OTLP exports (`aiaudit export-otlp`) are derived views. They cannot be used
+to recompute event digests, and their sidecar manifest is the exporter's own
+unsigned record. The exporter refuses a failing chain by default, copies only
+allow-listed fields, never exports prompt, response, argument or result content,
+leaves redacted values out instead of writing markers, scrubs secret-shaped
+substrings (tokens, `Bearer` values, `password=` pairs, webhook and token path
+segments) from every exported string, and strips userinfo, `;params`,
+query strings and fragments from URL-shaped values.
+
+The exporter's input, `--output` and `--profile` must be local file paths. It
+rejects URLs (anything shaped `scheme:/` or `scheme:\` other than a Windows
+drive letter) and network paths: UNC shares (`//server/share/...`,
+`\\server\share\...`) and Windows device paths (`\\?\...`, `\\.\...`).
+It checks the path text only. A mapped network drive letter or a symlink that
+points at a network location looks local and is not detected.
+
 Privacy controls are deterministic but not perfect. Secret detection is based
 on configurable key names and patterns. Full-content mode is explicit opt-in and
 may expose sensitive data. The redactor does not infer every credential or

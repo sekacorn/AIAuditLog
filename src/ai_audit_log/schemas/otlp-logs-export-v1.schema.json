@@ -1,0 +1,323 @@
+{
+  "$defs": {
+    "anyValue": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "stringValue": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "stringValue"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "intValue": {
+              "pattern": "^-?[0-9]{1,19}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "intValue"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "boolValue": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "boolValue"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "doubleValue": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "doubleValue"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arrayValue": {
+              "additionalProperties": false,
+              "properties": {
+                "values": {
+                  "items": {
+                    "$ref": "#/$defs/anyValue"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "values"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "arrayValue"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "attributes": {
+      "items": {
+        "$ref": "#/$defs/keyValue"
+      },
+      "type": "array"
+    },
+    "keyValue": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/anyValue"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "type": "object"
+    },
+    "record": {
+      "additionalProperties": false,
+      "dependentRequired": {
+        "spanId": [
+          "traceId"
+        ]
+      },
+      "properties": {
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        },
+        "eventName": {
+          "const": "aiauditlog.event"
+        },
+        "observedTimeUnixNano": {
+          "pattern": "^[0-9]{1,20}$",
+          "type": "string"
+        },
+        "severityNumber": {
+          "enum": [
+            9,
+            10,
+            13,
+            17
+          ]
+        },
+        "severityText": {
+          "enum": [
+            "INFO",
+            "INFO2",
+            "WARN",
+            "ERROR"
+          ]
+        },
+        "spanId": {
+          "not": {
+            "pattern": "^0+$"
+          },
+          "pattern": "^[0-9a-f]{16}$",
+          "type": "string"
+        },
+        "timeUnixNano": {
+          "pattern": "^[0-9]{1,20}$",
+          "type": "string"
+        },
+        "traceId": {
+          "not": {
+            "pattern": "^0+$"
+          },
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "timeUnixNano",
+        "observedTimeUnixNano",
+        "severityNumber",
+        "severityText",
+        "eventName",
+        "attributes"
+      ],
+      "type": "object"
+    },
+    "resource": {
+      "additionalProperties": false,
+      "properties": {
+        "attributes": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/attributes"
+            },
+            {
+              "contains": {
+                "properties": {
+                  "key": {
+                    "const": "service.name"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "attributes"
+      ],
+      "type": "object"
+    },
+    "scope": {
+      "additionalProperties": false,
+      "properties": {
+        "attributes": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/attributes"
+            },
+            {
+              "contains": {
+                "properties": {
+                  "key": {
+                    "const": "aiauditlog.chain.verified"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "properties": {
+                  "key": {
+                    "const": "aiauditlog.otlp.evidence"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "properties": {
+                  "key": {
+                    "const": "aiauditlog.otlp.genai_semconv"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "properties": {
+                  "key": {
+                    "const": "aiauditlog.otlp.mapping_version"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "properties": {
+                  "key": {
+                    "const": "aiauditlog.otlp.otlp_proto"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "properties": {
+                  "key": {
+                    "const": "aiauditlog.otlp.semconv"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "name": {
+          "const": "ai_audit_log.otlp"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "attributes"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A LogsData object written by aiaudit export-otlp. Covers only the subset AIAuditLog emits (OTLP/JSON per opentelemetry-proto v1.11.1). One line of the JSON Lines file.",
+  "properties": {
+    "resourceLogs": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "resource": {
+            "$ref": "#/$defs/resource"
+          },
+          "scopeLogs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "logRecords": {
+                  "items": {
+                    "$ref": "#/$defs/record"
+                  },
+                  "maxItems": 512,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "scope": {
+                  "$ref": "#/$defs/scope"
+                }
+              },
+              "required": [
+                "scope",
+                "logRecords"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "resource",
+          "scopeLogs"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "resourceLogs"
+  ],
+  "title": "AIAuditLog OTLP/JSON logs export line (v1)",
+  "type": "object"
+}

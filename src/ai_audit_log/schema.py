@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -53,10 +54,14 @@ def _normalize(node: Any) -> Any:
     return result
 
 
+OTLP_SCHEMA_NAMES = ("otlp-logs-export-v1", "otlp-traces-export-v1", "otlp-export-manifest-v1")
+"""Hand-written schemas for the subset of OTLP/JSON the exporter emits."""
+
+
 def schema_names() -> list[str]:
     """Return packaged schema names."""
 
-    return list(_SCHEMA_FILES.values())
+    return [*_SCHEMA_FILES.values(), *OTLP_SCHEMA_NAMES]
 
 
 def audit_event_schema(schema_version: str = "1.0") -> dict[str, Any]:
@@ -108,6 +113,16 @@ def audit_event_schema(schema_version: str = "1.0") -> dict[str, Any]:
     return schema
 
 
+def packaged_schema(name: str) -> dict[str, Any]:
+    """Return one packaged, hand-written schema by name."""
+
+    if name not in OTLP_SCHEMA_NAMES:
+        raise ValueError(f"unknown packaged schema: {name}")
+    text = (files("ai_audit_log") / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8")
+    loaded: dict[str, Any] = json.loads(text)
+    return loaded
+
+
 def export_schemas(output: str | Path) -> None:
     """Export schemas to a directory."""
 
@@ -116,5 +131,10 @@ def export_schemas(output: str | Path) -> None:
     for version, name in _SCHEMA_FILES.items():
         (path / f"{name}.schema.json").write_text(
             json.dumps(audit_event_schema(version), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+    for name in OTLP_SCHEMA_NAMES:
+        (path / f"{name}.schema.json").write_text(
+            json.dumps(packaged_schema(name), indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )

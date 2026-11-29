@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Sidecar written next to an OTLP/JSON export. The exporter's own unsigned record: attested, not verified. It is not evidence of the hash chain.",
+  "properties": {
+    "chain": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "verified_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "verified",
+        "verified_by",
+        "issues"
+      ],
+      "type": "object"
+    },
+    "dropped": {
+      "additionalProperties": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "evidence": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "exported_at": {
+      "type": "string"
+    },
+    "mapping_version": {
+      "const": "otlp-genai.v1"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "minLength": 1,
+          "not": {
+            "pattern": "[/\\\\]"
+          },
+          "type": "string"
+        },
+        "lines": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "records": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "lines",
+        "records"
+      ],
+      "type": "object"
+    },
+    "pins": {
+      "additionalProperties": false,
+      "properties": {
+        "genai_semconv": {
+          "const": "semantic-conventions-genai@v0.1.0"
+        },
+        "otlp_proto": {
+          "const": "opentelemetry-proto@v1.11.1"
+        },
+        "semconv": {
+          "const": "semantic-conventions@v1.45.0"
+        }
+      },
+      "required": [
+        "genai_semconv",
+        "semconv",
+        "otlp_proto"
+      ],
+      "type": "object"
+    },
+    "redaction": {
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "otlp-export-manifest.v1"
+    },
+    "signal": {
+      "enum": [
+        "logs",
+        "traces"
+      ]
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "event_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "file": {
+          "minLength": 1,
+          "not": {
+            "pattern": "[/\\\\]"
+          },
+          "type": "string"
+        },
+        "first_sequence": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "last_sequence": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "stream_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terminal_digest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "stream_id",
+        "event_count",
+        "first_sequence",
+        "last_sequence",
+        "terminal_digest"
+      ],
+      "type": "object"
+    },
+    "unmapped": {
+      "additionalProperties": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "evidence",
+    "mapping_version",
+    "pins",
+    "signal",
+    "source",
+    "chain",
+    "output",
+    "redaction",
+    "unmapped",
+    "dropped"
+  ],
+  "title": "AIAuditLog OTLP export manifest (v1)",
+  "type": "object"
+}
