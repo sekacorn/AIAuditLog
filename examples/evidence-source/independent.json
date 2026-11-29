@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.1",
+  "event_id": "0190f1a0-0000-4000-8000-000000000001",
+  "event_type": "tool.call.completed",
+  "event_time": "2026-07-06T12:30:45.123456Z",
+  "recorded_time": "2026-07-06T12:30:45.223456Z",
+  "source": {
+    "service": "claims-agent",
+    "component": "model-router",
+    "instance_id": "instance-7",
+    "environment": "development",
+    "version": "0.1.0a1"
+  },
+  "actor": {
+    "actor_id": "agent-17",
+    "actor_type": "ai_agent",
+    "roles": [
+      "claims-reviewer"
+    ],
+    "delegated_by": "user-204",
+    "session_id": "session-abc"
+  },
+  "subject": {
+    "subject_type": "claim",
+    "subject_id": "claim-1002",
+    "classification": "confidential"
+  },
+  "correlation": {
+    "request_id": "request-123",
+    "workflow_id": "workflow-88",
+    "run_id": "run-55",
+    "trace_id": "0123456789abcdef0123456789abcdef",
+    "span_id": "0123456789abcdef"
+  },
+  "outcome": {
+    "status": "success",
+    "code": "COMPLETED",
+    "reason": "Model returned a valid structured response."
+  },
+  "data": {
+    "tool_name": "http.fetch",
+    "duration_ms": 210
+  },
+  "policy": {},
+  "integrity": {},
+  "extensions": {},
+  "evidence_source": "independent",
+  "evidence_observer": "egress-proxy"
+}

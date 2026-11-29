@@ -6,6 +6,7 @@ from collections import Counter
 from typing import Any
 
 from ai_audit_log.chain import ChainReport
+from ai_audit_log.evidence import evidence_source_counts
 from ai_audit_log.models import AuditEvent
 
 
@@ -32,6 +33,7 @@ def summarize_events(events: list[AuditEvent]) -> dict[str, Any]:
         "event_types": dict(Counter(event.event_type for event in events)),
         "outcomes": dict(Counter(event.outcome.status for event in events)),
         "streams": sorted({event.integrity.stream_id for event in events if event.integrity.stream_id}),
+        "evidence_sources": evidence_source_counts(events),
     }
 
 
@@ -48,6 +50,9 @@ def markdown_report(events: list[AuditEvent], chain_report: ChainReport | None =
     ]
     for status, count in sorted(summary["outcomes"].items()):
         lines.append(f"- {status}: {count}")
+    lines.extend(["", "## Evidence Sources (attested by producers, not verified)"])
+    for source, count in summary["evidence_sources"].items():
+        lines.append(f"- {source}: {count}")
     lines.extend(["", "## Event Types"])
     for event_type, count in sorted(summary["event_types"].items()):
         lines.append(f"- `{event_type}`: {count}")

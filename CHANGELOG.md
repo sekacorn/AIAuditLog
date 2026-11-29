@@ -4,6 +4,17 @@ All notable changes to AIAuditLog are documented here.
 
 ## Unreleased
 
+- Add event schema version `1.1` with an optional `evidence_source` field (`model`, `runtime` or `independent`) and an optional, bounded `evidence_observer` name, allowed only with `independent`. Both are the producer's attested claims; AIAuditLog digests them but never checks them. `EventBuilder.create` writes `1.1` only when one is set, and `1.0` otherwise.
+- **Readers at or below 0.2.0b2 cannot read `1.1` events.** They reject them with `unsupported schema_version`. Upgrade every reader before any writer emits `evidence_source`. `1.0` events, their digests, chains and checkpoints are unchanged.
+- Readers report a missing value as `unspecified` (`ai_audit_log.evidence.effective_evidence_source`). It is never written and never treated as another value. `query --evidence-source` and the summary and Markdown reports show it separately.
+- Add the packaged `audit-event-v1.1` JSON Schema. `migrate` never upgrades `1.0` events in place and refuses to downgrade `1.1`.
+- Redaction never changes a top-level `evidence_source` (it is exempt, so existing catch-all profiles such as `*` keep loading and working). `evidence_observer` can be redacted like any other field, and `PrivacyProfile.balanced()` masks it by default.
+- The published `audit-event-v1` and `audit-event-v1.1` schemas are now identical across the supported pydantic range (2.7 and later): the generated schema is post-processed to keep the Decimal string `pattern` and explicit `additionalProperties: true` on free-form objects. CI adds a pydantic 2.7.0 job.
+- Track `tests/fixtures/**/*.jsonl` despite the repository-wide `*.jsonl` ignore rule.
+- Checkpoints now use their own `CHECKPOINT_SCHEMA_VERSION` constant (still `"1.0"`).
+- Fix the published `audit-event-v1` JSON Schema: `schema_version` is now the constant `"1.0"` and `data` is required, matching `docs/event-envelope.md` and the library's own output. The Python model is unchanged and still fills in `data` when an input omits it.
+- Add `jsonschema` to the `dev` extra (tests only; not a runtime dependency).
+
 ## 0.2.0b2 - 2026-11-21
 
 - Bound privacy-profile reads to the configured byte limit plus one size-check byte before YAML parsing, with a regression test.

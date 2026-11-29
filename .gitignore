@@ -10,6 +10,8 @@ __pycache__/
 *.db
 *.sqlite
 *.jsonl
+# Test fixtures are data, not local logs: keep them tracked.
+!tests/fixtures/**/*.jsonl
 *.pem
 .env
 .venv/

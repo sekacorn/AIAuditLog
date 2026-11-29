@@ -17,8 +17,13 @@ def forge_agent_step_event(
     *,
     builder: EventBuilder,
     event_type: str = "agent.step.completed",
+    evidence_source: str | None = None,
 ) -> AuditEvent:
-    """Create an event from a Forge-like agent step dictionary."""
+    """Create an event from a Forge-like agent step dictionary.
+
+    ``evidence_source`` is passed through unchanged; it is never inferred from
+    the record.
+    """
 
     data = {
         "agent_id": record.get("agent_id"),
@@ -38,6 +43,7 @@ def forge_agent_step_event(
         event_type=event_type,
         outcome=Outcome(status=status, code=str(record.get("code", status.upper()))),
         data={key: value for key, value in data.items() if value is not None},
+        evidence_source=evidence_source,
     )
 
 

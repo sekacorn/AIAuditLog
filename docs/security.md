@@ -7,6 +7,9 @@ incorrect previous digests, and unsupported declared chain or digest algorithms
 when the verifier has the events to inspect.
 
 It does not make local files immutable. It does not prove who created an event.
+The `evidence_source` and `evidence_observer` fields are attested claims made
+by the producer. They are digested, so later changes are detected, but
+AIAuditLog never checks that they are true.
 It does not provide legal non-repudiation without independent identity and key
 custody controls. It does not certify compliance.
 

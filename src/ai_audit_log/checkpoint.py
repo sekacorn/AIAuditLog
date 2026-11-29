@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import Field, ValidationError, field_validator, model_validator
 
 from ai_audit_log.chain import ChainVerifier
-from ai_audit_log.constants import CHAIN_ALGORITHM, DIGEST_ALGORITHM, SCHEMA_VERSION
+from ai_audit_log.constants import CHAIN_ALGORITHM, CHECKPOINT_SCHEMA_VERSION, DIGEST_ALGORITHM
 from ai_audit_log.digest import is_sha256_digest, sha256_digest
 from ai_audit_log.exceptions import IntegrityError
 from ai_audit_log.models import AuditEvent, StrictModel
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 class Checkpoint(StrictModel):
     """Signed or unsigned stream checkpoint."""
 
-    schema_version: str = SCHEMA_VERSION
+    schema_version: str = CHECKPOINT_SCHEMA_VERSION
     stream_id: str
     event_count: int
     terminal_digest: str | None
@@ -48,7 +48,7 @@ class Checkpoint(StrictModel):
     @field_validator("schema_version")
     @classmethod
     def validate_schema_version(cls, value: str) -> str:
-        if value != SCHEMA_VERSION:
+        if value != CHECKPOINT_SCHEMA_VERSION:
             raise ValueError("unsupported checkpoint schema_version")
         return value
 

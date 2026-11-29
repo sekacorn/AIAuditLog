@@ -6,6 +6,7 @@ from ai_audit_log.checkpoint import Checkpoint, verify_signed_checkpoint
 from ai_audit_log.checkpoint_policy import CheckpointSignaturePolicy, verify_checkpoint_policy
 from ai_audit_log.compression import gzip_file
 from ai_audit_log.digest import event_digest
+from ai_audit_log.evidence import effective_evidence_source
 from ai_audit_log.migration import MigrationResult, migrate_event_document
 from ai_audit_log.models import AuditEvent, Outcome, Source
 from ai_audit_log.otel import correlation_from_traceparent, traceparent_from_correlation
@@ -34,6 +35,7 @@ __all__ = [
     "Source",
     "append_integrity",
     "correlation_from_traceparent",
+    "effective_evidence_source",
     "event_digest",
     "gzip_file",
     "migrate_event_document",
