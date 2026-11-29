@@ -26,7 +26,9 @@ OTLP exports (`aiaudit export-otlp`) are derived views. They cannot be used
 to recompute event digests, and their sidecar manifest is the exporter's own
 unsigned record. The exporter refuses a failing chain by default, copies only
 allow-listed fields, never exports prompt, response, argument or result content,
-leaves redacted values out instead of writing markers, and strips userinfo,
+leaves redacted values out instead of writing markers, scrubs secret-shaped
+substrings (tokens, `Bearer` values, `password=` pairs, webhook and token path
+segments) from every exported string, and strips userinfo, `;params`,
 query strings and fragments from URL-shaped values.
 
 Privacy controls are deterministic but not perfect. Secret detection is based

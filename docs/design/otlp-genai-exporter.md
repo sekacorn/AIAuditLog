@@ -282,13 +282,30 @@ Each output line is one `LogsData` object:
    attributes (5.4 to 5.7) are left out. Only envelope attributes remain.
 6. **Content is never exported:** excerpts, summaries, arguments, results and
    message bodies. There is no flag to turn it on in v1.
-7. **Paths and URLs.** Output must be a local path, and the exporter rejects
-   URL-shaped values. Every exported string value that looks like a URL has its
-   userinfo, query string and fragment removed. Profiles match key names, not
-   values, so a token in a query string would otherwise get through; a fixture
-   caught this during implementation. The attribute key is listed in
-   `aiauditlog.url_sanitized_keys`. Masked values are listed in
-   `aiauditlog.masked_keys`. The manifest records only the input file's basename, never
+7. **Paths, URLs and secret-shaped values.** Output must be a local path, and
+   the exporter rejects URL-shaped values for it. Profiles match key names, not
+   values, so the exporter also scrubs **every exported string attribute**
+   (resource, envelope and payload) as a last step:
+   - every URL anywhere in the string, including one inside longer text, loses
+     its userinfo, `;params`, query string and fragment;
+   - credential-like path segments are replaced with `[REDACTED]`: everything
+     after a `services`, `webhooks`, `webhook` or `hooks` segment (Slack,
+     Discord and similar webhook URLs), known token shapes, any alphanumeric
+     segment of 24 or more characters, and any of 16 or more that mixes letters
+     and digits;
+   - known token shapes in free text are replaced: `sk-`/`pk-`/`rk-`, `xox?-`,
+     `ghp_`-style and `github_pat_`, `glpat-`, `AKIA…`, `AIza…`, JWTs and PEM
+     private keys;
+   - `Bearer <token>`, `Basic <base64>`, and `password=`/`api_key:`/`token=`-style
+     pairs are replaced as well.
+
+   Changed keys are listed in `aiauditlog.scrubbed_keys`, and masked values in
+   `aiauditlog.masked_keys`. This is a pattern-based net, not a guarantee. A
+   secret with no recognizable shape in an allow-listed free-text field (for
+   example `outcome.reason`) still gets through, and long hyphenated path
+   slugs can be over-redacted. A fixture caught the original query-string leak
+   during implementation, and a test now plants secret-shaped values in every
+   exported string field. The manifest records only the input file's basename, never
    a local absolute path.
 
 ## 9. Versioning

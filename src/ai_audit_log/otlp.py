@@ -21,6 +21,7 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import json
+import re
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -227,7 +228,7 @@ class _Mapper:
         original = event.model_dump(mode="json", exclude_none=True)
         redacted: dict[str, Any] = redact_value(original, self.profile)
         attrs: dict[str, Any] = {}
-        changes: dict[str, set[str]] = {"redacted": set(), "hashed": set(), "masked": set(), "url_sanitized": set()}
+        changes: dict[str, set[str]] = {"redacted": set(), "hashed": set(), "masked": set()}
 
         def put(path: str, key: str, kind: _Kind) -> None:
             present_before, before = _lookup(original, path)
@@ -249,15 +250,7 @@ class _Mapper:
             if converted is None:
                 self.stats.dropped["type_mismatch"] += 1
                 return
-            if isinstance(converted, str):
-                sanitized: Any = _strip_url_secrets(converted)
-            elif isinstance(converted, list):
-                sanitized = [_strip_url_secrets(item) for item in converted]
-            else:
-                sanitized = converted
-            if sanitized != converted:
-                changes["url_sanitized"].add(key)
-            attrs[key] = sanitized
+            attrs[key] = converted
 
         put("schema_version", "aiauditlog.schema_version", "str")
         put("event_id", "aiauditlog.event_id", "str")
@@ -312,6 +305,11 @@ class _Mapper:
         else:
             self._payload(event, redacted, put, attrs)
 
+        # Last step, so every string attribute (including error.type and the
+        # payload fields) passes through the value scrubber.
+        scrubbed = _scrub_attributes(attrs)
+        if scrubbed:
+            changes["scrubbed"] = scrubbed
         for kind, keys in changes.items():
             if keys:
                 attrs[f"aiauditlog.{kind}_keys"] = sorted(keys)
@@ -376,15 +374,53 @@ def _glob(value: str, pattern: str) -> bool:
     return fnmatch.fnmatch(value.lower(), pattern.lower())
 
 
-def _strip_url_secrets(value: str) -> str:
-    """Drop userinfo, query and fragment from URL-shaped values.
+# Secret shapes recognised inside any exported string. Privacy profiles match
+# key names, not values, so values under innocent keys are scrubbed here.
+_URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s<>\"'`]+")
+_TOKEN_PATTERNS = (
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", re.DOTALL),
+    re.compile(r"\b(?:sk|pk|rk)-[A-Za-z0-9_\-]{16,}"),
+    re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
+    re.compile(r"\bglpat-[A-Za-z0-9_\-]{20,}"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_\-]{35}"),
+    re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
+)
+# "Bearer <token>", or "Basic <base64>" containing a digit or padding, so that
+# ordinary words after "basic" or "token" are left alone.
+_AUTH_SCHEME_RE = re.compile(
+    r"(?i)\b(bearer)(\s+)[A-Za-z0-9._~+/=\-]{8,}|\b(basic)(\s+)(?=[A-Za-z0-9+/]*[0-9=])[A-Za-z0-9+/]{8,}={0,2}"
+)
+# Path segments after these markers are webhook credentials (Slack
+# /services/T../B../<token>, Discord /api/webhooks/<id>/<token>, and similar).
+_WEBHOOK_MARKERS = frozenset({"services", "webhooks", "webhook", "hooks"})
+_KEY_VALUE_RE = re.compile(
+    r"(?i)\b(password|passwd|pwd|secret|api[_\-]?key|apikey|token|access[_\-]?token|refresh[_\-]?token|"
+    r"private[_\-]?key|authorization|cookie|credential|client[_\-]?secret|signature|sig)s?"
+    r"(\s*[:=]\s*)(\"[^\"]*\"|'[^']*'|[^\s,;&]+)"
+)
+_REDACTED = "[REDACTED]"
+_TRAILING_PUNCTUATION = ".,;:!?)]}'\""
 
-    Privacy profiles match key names, not values, so a token in a URL query
-    string would otherwise reach the export.
-    """
 
-    if "://" not in value:
-        return value
+def _token_like(segment: str) -> bool:
+    """Return whether a URL path segment looks like a credential."""
+
+    if any(pattern.search(segment) for pattern in _TOKEN_PATTERNS):
+        return True
+    compact = segment.replace("-", "").replace("_", "")
+    if not compact.isalnum():
+        return False
+    if len(segment) >= 24:
+        return True
+    has_digit = any(char.isdigit() for char in segment)
+    has_alpha = any(char.isalpha() for char in segment)
+    return len(segment) >= 16 and has_digit and has_alpha
+
+
+def _sanitize_url(value: str) -> str:
     try:
         parts = urlsplit(value)
         host = parts.hostname or ""
@@ -396,7 +432,68 @@ def _strip_url_secrets(value: str) -> str:
     netloc = f"[{host}]" if ":" in host else host
     if port is not None:
         netloc = f"{netloc}:{port}"
-    return urlunsplit((parts.scheme, netloc, parts.path, "", ""))
+    segments: list[str] = []
+    after_webhook_marker = False
+    for raw_segment in parts.path.split("/"):
+        segment = raw_segment.split(";", 1)[0]
+        if segment and (after_webhook_marker or _token_like(segment)):
+            segments.append(_REDACTED)
+        else:
+            segments.append(segment)
+        if segment.lower() in _WEBHOOK_MARKERS:
+            after_webhook_marker = True
+    return urlunsplit((parts.scheme, netloc, "/".join(segments), "", ""))
+
+
+def _strip_url_secrets(value: str) -> str:
+    """Sanitize every URL inside a string, including URLs inside longer text.
+
+    For each URL: drop userinfo, ``;params``, query and fragment, and replace
+    credential-like path segments (``/sk-.../``, webhook tokens) with
+    ``[REDACTED]``. Scheme, host, port and ordinary path segments are kept.
+    """
+
+    if "://" not in value:
+        return value
+
+    def replace(match: re.Match[str]) -> str:
+        url = match.group(0)
+        tail = ""
+        while url and url[-1] in _TRAILING_PUNCTUATION:
+            tail = url[-1] + tail
+            url = url[:-1]
+        return _sanitize_url(url) + tail
+
+    return _URL_RE.sub(replace, value)
+
+
+def _scrub_secrets(value: str) -> str:
+    """Remove secret-shaped substrings from one exported string value."""
+
+    scrubbed = _strip_url_secrets(value)
+    for pattern in _TOKEN_PATTERNS:
+        scrubbed = pattern.sub(_REDACTED, scrubbed)
+    scrubbed = _AUTH_SCHEME_RE.sub(
+        lambda match: f"{match.group(1) or match.group(3)}{match.group(2) or match.group(4)}{_REDACTED}", scrubbed
+    )
+    return _KEY_VALUE_RE.sub(lambda match: f"{match.group(1)}{match.group(2)}{_REDACTED}", scrubbed)
+
+
+def _scrub_attributes(attrs: dict[str, Any]) -> set[str]:
+    """Scrub every string (and string list) attribute in place; return changed keys."""
+
+    changed: set[str] = set()
+    for key, value in attrs.items():
+        if isinstance(value, str):
+            cleaned: Any = _scrub_secrets(value)
+        elif isinstance(value, list) and all(isinstance(item, str) for item in value):
+            cleaned = [_scrub_secrets(item) for item in value]
+        else:
+            continue
+        if cleaned != value:
+            attrs[key] = cleaned
+            changed.add(key)
+    return changed
 
 
 def _lookup(document: dict[str, Any], path: str) -> tuple[bool, Any]:
@@ -476,6 +573,7 @@ def _redacted_resource(event: AuditEvent, profile: PrivacyProfile) -> dict[str, 
                 attrs[key] = source[field]
             else:
                 del attrs[key]
+    _scrub_attributes(attrs)
     return attrs
 
 

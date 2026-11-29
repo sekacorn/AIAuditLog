@@ -19,7 +19,7 @@ from ai_audit_log.chain import append_integrity
 from ai_audit_log.cli import app
 from ai_audit_log.exceptions import IntegrityError, PrivacyError
 from ai_audit_log.models import AuditEvent
-from ai_audit_log.otlp import MAX_RECORDS_PER_LINE, _strip_url_secrets, export_otlp
+from ai_audit_log.otlp import MAX_RECORDS_PER_LINE, _scrub_secrets, _strip_url_secrets, export_otlp
 from ai_audit_log.privacy import PrivacyProfile
 from ai_audit_log.schema import OTLP_SCHEMA_NAMES, packaged_schema, schema_names
 from ai_audit_log.storage import JsonlStore
@@ -197,15 +197,198 @@ def test_secrets_and_content_never_reach_any_output(tmp_path: Path) -> None:
                 assert "MUST-NOT-EXPORT" not in text
 
 
-def test_url_query_strings_are_stripped() -> None:
-    assert _strip_url_secrets("https://user:pw@example.test:8443/a/b?token=x#frag") == "https://example.test:8443/a/b"
-    assert _strip_url_secrets("http://[::1]:9000/p?q=1") == "http://[::1]:9000/p"
-    assert _strip_url_secrets("not a url") == "not a url"
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("https://user:pw@example.test:8443/a/b?token=x#frag", "https://example.test:8443/a/b"),
+        ("http://[::1]:9000/p?q=1", "http://[::1]:9000/p"),
+        ("not a url", "not a url"),
+        # Embedded in longer text, with trailing punctuation kept outside the URL.
+        ("failed calling (https://u:p@x.test/p?k=v).", "failed calling (https://x.test/p)."),
+        ("a https://a.test/?t=1 and b https://b.test/x#f", "a https://a.test/ and b https://b.test/x"),
+        # ;params on any segment.
+        ("https://h.test/a;jsessionid=SECRET123/b;x=1", "https://h.test/a/b"),
+        # Slack-style webhook: everything after /services/ is the credential.
+        (
+            "https://hooks.slack-style.example.test/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+            "https://hooks.slack-style.example.test/services/[REDACTED]/[REDACTED]/[REDACTED]",
+        ),
+        ("https://discord.test/api/webhooks/123456/abcDEF", "https://discord.test/api/webhooks/[REDACTED]/[REDACTED]"),
+        # Credential-shaped path segments.
+        ("https://api.example.test/v1/sk-abcdefghijklmnop1234/run", "https://api.example.test/v1/[REDACTED]/run"),
+        ("https://x.test/k/a1b2c3d4e5f6g7h8i9/run", "https://x.test/k/[REDACTED]/run"),
+        # Ordinary paths survive.
+        (
+            "https://docs.example.test/guide/getting-started/install",
+            "https://docs.example.test/guide/getting-started/install",
+        ),
+    ],
+)
+def test_url_secrets_are_stripped(raw: str, expected: str) -> None:
+    assert _strip_url_secrets(raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "leaked"),
+    [
+        ("Authorization: Bearer abcdefgh12345678", "abcdefgh12345678"),
+        ("Basic dXNlcjpwYXNzd29yZA==", "dXNlcjpwYXNzd29yZA"),
+        ("password=hunter2-plain, user=bob", "hunter2-plain"),
+        ('api_key: "k-123-456"', "k-123-456"),
+        ("using sk-proj-ABCDEFGHIJKLMNOP1234", "ABCDEFGHIJKLMNOP1234"),
+        ("xoxb-123456789012-abcdefghij", "123456789012-abcdefghij"),
+        ("ghp_abcdefghijklmnopqrstuvwxyz0123", "abcdefghijklmnopqrstuvwxyz0123"),
+        ("AKIAIOSFODNN7EXAMPLE", "IOSFODNN7EXAMPLE"),
+        ("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N", "dozjgNryP4J3jVmNHl0w5N"),
+    ],
+)
+def test_secret_shapes_are_scrubbed_from_free_text(raw: str, leaked: str) -> None:
+    assert leaked not in _scrub_secrets(raw)
+
+
+def test_ordinary_text_is_left_alone() -> None:
+    for text in (
+        "token exhaustion at step 3",
+        "basic arithmetic failed",
+        "sha256:" + "a" * 64,
+        "0190f1a0-0000-4000-8000-000000000001",
+    ):
+        assert _scrub_secrets(text) == text
+
+
+def test_scrubbed_target_resource_is_listed() -> None:
     record = _attrs(_records(_lines(EXPECTED / "secrets.logs.otlp.jsonl")[0])[1])
     assert record["aiauditlog.tool.target_resource"] == {"stringValue": "https://example.test/x"}
-    assert record["aiauditlog.url_sanitized_keys"] == {
+    assert record["aiauditlog.scrubbed_keys"] == {
         "arrayValue": {"values": [{"stringValue": "aiauditlog.tool.target_resource"}]}
     }
+
+
+_PLANTED = {
+    "url_query": "https://svc.test/cb?access=PLANTQUERY0001",
+    "url_userinfo": "https://alice:PLANTUSERINFO0002@svc.test/x",
+    "url_params": "https://svc.test/a;session=PLANTPARAMS0003/b",
+    "url_fragment": "https://svc.test/a#PLANTFRAGMENT0004",
+    "slack": "https://hooks.slack-style.example.test/services/T0PLANT05/B0PLANT05/PLANTWEBHOOKTOKEN0005xyz",
+    "path_sk": "https://svc.test/v1/sk-PLANTPATHSEGMENT0006/run",
+    "bearer": "call failed: Authorization: Bearer PLANTBEARER0007abcd",
+    "kv": "retry with password=PLANTKV0008 later",
+    "sk": "key sk-PLANTSKTOKEN0009abcdefgh used",
+    "slack_bot": "bot xoxb-PLANT0010-abcdefghijkl joined",
+    "github": "pushed with ghp_PLANTGITHUB0011abcdefghijklm",
+    "aws": "AKIAPLANT0012ABCDEFG in env",
+    "jwt": "eyJPLANTJWT0013aaaa.eyJbbbbbbbbbbbb.PLANTJWTSIG0013cc",
+}
+
+
+def test_secrets_planted_under_innocent_keys_never_reach_any_output(tmp_path: Path) -> None:
+    """Plant secret-shaped values in every exported string field, then export."""
+
+    secrets = list(_PLANTED.values())
+
+    def pick(index: int) -> str:
+        return secrets[index % len(secrets)]
+
+    stamp = datetime(2026, 11, 4, tzinfo=UTC)
+    documents: list[dict[str, Any]] = []
+    for offset, event_type in enumerate(
+        ["model.invocation.failed", "tool.call.completed", "agent.completed", "policy.decision.denied"]
+    ):
+        n = offset * 40
+        documents.append(
+            {
+                "event_id": f"0190f1a0-0000-4000-8000-{offset + 900:012d}",
+                "event_type": event_type,
+                "event_time": stamp,
+                "recorded_time": stamp,
+                "source": {
+                    "service": "planted",
+                    "component": pick(n + 1),
+                    "instance_id": pick(n + 2),
+                    "environment": pick(n + 3),
+                    "version": pick(n + 4),
+                },
+                "actor": {
+                    "actor_id": pick(n + 5),
+                    "actor_type": pick(n + 6),
+                    "roles": [pick(n + 7), pick(n + 8)],
+                    "delegated_by": pick(n + 9),
+                    "session_id": pick(n + 10),
+                },
+                "subject": {"subject_type": pick(n + 11), "subject_id": pick(n + 12)},
+                "correlation": {
+                    "request_id": pick(n + 13),
+                    "workflow_id": pick(n + 14),
+                    "run_id": pick(n + 15),
+                    "parent_event_id": pick(n + 16),
+                },
+                "outcome": {
+                    "status": "failure",
+                    "code": pick(n + 17),
+                    "reason": pick(n + 18),
+                    "error_type": pick(n + 19),
+                    "provider_code": pick(n + 20),
+                },
+                "data": {
+                    # Model fields.
+                    "provider": pick(n + 21),
+                    "model_name": pick(n + 22),
+                    "model_version": pick(n + 23),
+                    "hosting_mode": pick(n + 24),
+                    "endpoint_classification": pick(n + 25),
+                    "routing_reason": pick(n + 26),
+                    "validation_result": pick(n + 27),
+                    "request_purpose": pick(n + 28),
+                    "prompt_template_id": pick(n + 29),
+                    "finish_reason": pick(n + 30),
+                    # Tool fields.
+                    "tool_name": pick(n + 31),
+                    "capability": pick(n + 32),
+                    "human_approval": pick(n + 33),
+                    "target_resource": pick(n + 34),
+                    "side_effect": pick(n + 35),
+                    # Agent fields.
+                    "agent_id": pick(n + 36),
+                    "completion_reason": pick(n + 37),
+                    "failure_reason": pick(n + 38),
+                    "plan_id": pick(n + 39),
+                    # Policy fields.
+                    "controlling_policy": pick(n + 40),
+                    "matched_policies": [pick(n + 41), pick(n + 42)],
+                    "bundle_id": pick(n + 43),
+                },
+            }
+        )
+    events: list[AuditEvent] = []
+    previous = None
+    for index, document in enumerate(documents, start=1):
+        event = AuditEvent.model_validate(document)
+        append_integrity(event, stream_id="planted", sequence=index, previous_event_digest=previous)
+        previous = event.integrity.event_digest
+        events.append(event)
+    source = tmp_path / "planted.jsonl"
+    source.write_text(
+        "".join(json.dumps(event.model_dump(mode="json", exclude_none=True)) + "\n" for event in events),
+        encoding="utf-8",
+    )
+    for signal in ("logs", "traces"):
+        output = tmp_path / f"planted.{signal}.jsonl"
+        export_otlp(events, output=output, source_path=source, signal=signal)  # type: ignore[arg-type]
+        exported = output.read_text(encoding="utf-8")
+        exported += (tmp_path / f"{output.name}.manifest.json").read_text(encoding="utf-8")
+        leaks = sorted(name for name, value in _PLANTED.items() if _marker(value) in exported)
+        assert not leaks, f"{signal}: planted secrets reached the output: {leaks}"
+    assert "PLANT" in source.read_text(encoding="utf-8")  # the plant itself is real
+
+
+def _marker(value: str) -> str:
+    """The unique secret core of a planted value (the token after PLANT)."""
+
+    start = value.index("PLANT")
+    end = start
+    while end < len(value) and value[end].isalnum():
+        end += 1
+    return value[start:end]
 
 
 def test_redacted_fields_are_left_out_not_written_as_markers(tmp_path: Path) -> None:
