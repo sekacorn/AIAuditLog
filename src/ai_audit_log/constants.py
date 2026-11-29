@@ -14,7 +14,7 @@ EVIDENCE_UNSPECIFIED = "unspecified"
 """Reader-side value for a missing evidence_source; never written."""
 MAX_EVIDENCE_OBSERVER_CHARS = 256
 """Upper bound on the optional evidence_observer name."""
-PACKAGE_VERSION = "0.2.0b3"
+PACKAGE_VERSION = "0.2.0b4"
 DIGEST_ALGORITHM = "sha256"
 CHAIN_ALGORITHM = "aiauditlog-sha256-chain-v1"
 SIGNATURE_ALGORITHM = "ed25519"

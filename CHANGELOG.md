@@ -4,9 +4,17 @@ All notable changes to AIAuditLog are documented here.
 
 ## Unreleased
 
-### Behavior changes
+## 0.2.0b4 - 2026-11-29
 
-- **A profile file with `mode: balanced` now masks `evidence_observer` and `subject_id`, as documented.** It gets the same defaults as `PrivacyProfile.balanced()`: `mask_fields` `*.subject_id` and `evidence_observer`, and `redact_fields` `*.raw_*`. Lists in the file add to those defaults and no longer replace them. Before this change, a `mode: balanced` file got only the lists it named, so `evidence_observer` and `subject_id` were exported unmasked unless listed. This applies to `aiaudit redact --profile`, `aiaudit export-otlp --profile` and `PrivacyProfile.from_file`. Profiles built directly with `PrivacyProfile(mode=PrivacyMode.BALANCED, ...)` in Python are unchanged; use `PrivacyProfile.balanced()` for the defaults.
+### Privacy behavior change
+
+**A YAML `mode: balanced` profile now matches `PrivacyProfile.balanced()` and masks `evidence_observer` and `subject_id`.** Versions 0.2.0b3 and earlier left both fields unmasked in YAML balanced mode unless the file listed them.
+
+**Upgrade advice:** if you exported or redacted events with a YAML `mode: balanced` profile (`aiaudit redact --profile` or `aiaudit export-otlp --profile`) and those fields must be masked, re-export them with 0.2.0b4. Outputs made with the built-in `PrivacyProfile.balanced()` are not affected.
+
+### Details
+
+- A profile file with `mode: balanced` now masks `evidence_observer` and `subject_id`, as documented.** It gets the same defaults as `PrivacyProfile.balanced()`: `mask_fields` `*.subject_id` and `evidence_observer`, and `redact_fields` `*.raw_*`. Lists in the file add to those defaults and no longer replace them. Before this change, a `mode: balanced` file got only the lists it named, so `evidence_observer` and `subject_id` were exported unmasked unless listed. This applies to `aiaudit redact --profile`, `aiaudit export-otlp --profile` and `PrivacyProfile.from_file`. Profiles built directly with `PrivacyProfile(mode=PrivacyMode.BALANCED, ...)` in Python are unchanged; use `PrivacyProfile.balanced()` for the defaults.
 
 ## 0.2.0b3 - 2026-11-29
 
