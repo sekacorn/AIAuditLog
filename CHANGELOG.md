@@ -9,6 +9,7 @@ All notable changes to AIAuditLog are documented here.
 - Readers report a missing value as `unspecified` (`ai_audit_log.evidence.effective_evidence_source`). It is never written and never treated as another value. `query --evidence-source` and the summary and Markdown reports show it separately.
 - Add the packaged `audit-event-v1.1` JSON Schema. `migrate` never upgrades `1.0` events in place and refuses to downgrade `1.1`.
 - Privacy profiles that target `evidence_source` are rejected. `evidence_observer` can be redacted like any other field.
+- The published `audit-event-v1` and `audit-event-v1.1` schemas are now identical across the supported pydantic range (2.7 and later): the generated schema is post-processed to keep the Decimal string `pattern` and explicit `additionalProperties: true` on free-form objects. CI adds a pydantic 2.7.0 job.
 - Track `tests/fixtures/**/*.jsonl` despite the repository-wide `*.jsonl` ignore rule.
 - Checkpoints now use their own `CHECKPOINT_SCHEMA_VERSION` constant (still `"1.0"`).
 - Fix the published `audit-event-v1` JSON Schema: `schema_version` is now the constant `"1.0"` and `data` is required, matching `docs/event-envelope.md` and the library's own output. The Python model is unchanged and still fills in `data` when an input omits it.

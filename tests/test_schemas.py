@@ -9,7 +9,7 @@ from typing import Any
 import jsonschema
 import pytest
 
-from ai_audit_log.schema import audit_event_schema, export_schemas, schema_names
+from ai_audit_log.schema import DECIMAL_STRING_PATTERN, audit_event_schema, export_schemas, schema_names
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGED = ROOT / "src" / "ai_audit_log" / "schemas"
@@ -36,6 +36,14 @@ def test_v1_schema_pins_version_and_requires_data() -> None:
     schema = audit_event_schema("1.0")
     assert schema["properties"]["schema_version"]["const"] == "1.0"
     assert "data" in schema["required"]
+
+
+def test_v1_schema_keeps_decimal_pattern_and_open_objects() -> None:
+    schema = audit_event_schema("1.0")
+    cost = schema["$defs"]["BenchmarkContext"]["properties"]["cost_per_successful_outcome"]["anyOf"]
+    assert {"pattern": DECIMAL_STRING_PATTERN, "type": "string"} in cost
+    assert schema["properties"]["data"]["additionalProperties"] is True
+    assert schema["properties"]["extensions"]["additionalProperties"] is True
 
 
 def test_v1_schema_accepts_example_event() -> None:

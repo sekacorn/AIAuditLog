@@ -17,6 +17,41 @@ from ai_audit_log.models import AuditEvent
 _SCHEMA_FILES = {SCHEMA_VERSION: "audit-event-v1", EVIDENCE_SCHEMA_VERSION: "audit-event-v1.1"}
 _EVIDENCE_FIELDS = ("evidence_source", "evidence_observer")
 
+# The string form of a Decimal, as published in audit-event-v1 since 0.1.0a3.
+# Newer pydantic releases stopped emitting it; the 1.0 schema must not loosen.
+DECIMAL_STRING_PATTERN = r"^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$"
+
+
+def _normalize(node: Any) -> Any:
+    """Make generated schemas identical across the supported pydantic range.
+
+    * A ``number | string`` union (how pydantic renders ``Decimal``) gets the
+      Decimal string pattern on its string branch.
+    * A free-form object (``dict[str, Any]``) states
+      ``additionalProperties: true`` explicitly, as older releases did.
+    """
+
+    if isinstance(node, list):
+        return [_normalize(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    result = {key: _normalize(value) for key, value in node.items()}
+    branches = result.get("anyOf")
+    if isinstance(branches, list):
+        types = [branch.get("type") for branch in branches if isinstance(branch, dict)]
+        if "number" in types and "string" in types:
+            for branch in branches:
+                if isinstance(branch, dict) and branch.get("type") == "string":
+                    branch["pattern"] = DECIMAL_STRING_PATTERN
+    if (
+        result.get("type") == "object"
+        and "properties" not in result
+        and "additionalProperties" not in result
+        and "$ref" not in result
+    ):
+        result["additionalProperties"] = True
+    return result
+
 
 def schema_names() -> list[str]:
     """Return packaged schema names."""
@@ -36,7 +71,7 @@ def audit_event_schema(schema_version: str = "1.0") -> dict[str, Any]:
 
     if schema_version not in _SCHEMA_FILES:
         raise ValueError(f"unsupported schema_version: {schema_version}")
-    schema = AuditEvent.model_json_schema()
+    schema: dict[str, Any] = _normalize(AuditEvent.model_json_schema())
     properties: dict[str, Any] = schema["properties"]
     properties["schema_version"] = {
         "const": schema_version,
