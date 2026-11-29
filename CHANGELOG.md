@@ -8,7 +8,7 @@ All notable changes to AIAuditLog are documented here.
 - **Readers at or below 0.2.0b2 cannot read `1.1` events.** They reject them with `unsupported schema_version`. Upgrade every reader before any writer emits `evidence_source`. `1.0` events, their digests, chains and checkpoints are unchanged.
 - Readers report a missing value as `unspecified` (`ai_audit_log.evidence.effective_evidence_source`). It is never written and never treated as another value. `query --evidence-source` and the summary and Markdown reports show it separately.
 - Add the packaged `audit-event-v1.1` JSON Schema. `migrate` never upgrades `1.0` events in place and refuses to downgrade `1.1`.
-- Privacy profiles that target `evidence_source` are rejected. `evidence_observer` can be redacted like any other field.
+- Redaction never changes a top-level `evidence_source` (it is exempt, so existing catch-all profiles such as `*` keep loading and working). `evidence_observer` can be redacted like any other field, and `PrivacyProfile.balanced()` masks it by default.
 - The published `audit-event-v1` and `audit-event-v1.1` schemas are now identical across the supported pydantic range (2.7 and later): the generated schema is post-processed to keep the Decimal string `pattern` and explicit `additionalProperties: true` on free-form objects. CI adds a pydantic 2.7.0 job.
 - Track `tests/fixtures/**/*.jsonl` despite the repository-wide `*.jsonl` ignore rule.
 - Checkpoints now use their own `CHECKPOINT_SCHEMA_VERSION` constant (still `"1.0"`).

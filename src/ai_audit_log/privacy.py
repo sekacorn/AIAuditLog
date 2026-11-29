@@ -20,10 +20,12 @@ from ai_audit_log.bounds import (
     MAX_PROFILE_STRING_CHARS,
     validate_bounded_structure,
 )
-from ai_audit_log.constants import SECRET_KEYS
+from ai_audit_log.constants import EVIDENCE_SOURCES, SECRET_KEYS
 
 DEFAULT_REPLACEMENT = "[REDACTED]"
 _EVIDENCE_SOURCE_FIELD = "evidence_source"
+"""Top-level event field that redaction never touches (an attested claim, not data)."""
+_EVIDENCE_OBSERVER_FIELD = "evidence_observer"
 
 _PROFILE_KEYS = {
     "mode",
@@ -112,13 +114,6 @@ class PrivacyProfile:
             raise ValueError("privacy profile flags must be booleans")
         if type(self.safe_excerpt_chars) is not int or not 0 <= self.safe_excerpt_chars <= MAX_PROFILE_STRING_CHARS:
             raise ValueError("safe_excerpt_chars is outside the supported range")
-        # evidence_source is an attested claim, not sensitive data. Hiding or
-        # rewriting it would make an event read as "unspecified", so no profile
-        # may target it. evidence_observer may be redacted like any other field.
-        field_rules = {"redact_fields", "redact_key_patterns", "hash_fields", "mask_fields", "omit_fields"}
-        for profile_name, profile_values in profile_fields:
-            if profile_name in field_rules and _matches(_EVIDENCE_SOURCE_FIELD, _EVIDENCE_SOURCE_FIELD, profile_values):
-                raise ValueError(f"{profile_name} must not target {_EVIDENCE_SOURCE_FIELD}")
 
     @classmethod
     def from_file(cls, path: str) -> PrivacyProfile:
@@ -194,7 +189,11 @@ class PrivacyProfile:
     def balanced(cls) -> PrivacyProfile:
         """Return the built-in balanced profile."""
 
-        return cls(mode=PrivacyMode.BALANCED, redact_fields=("*.raw_*",), mask_fields=("*.subject_id",))
+        return cls(
+            mode=PrivacyMode.BALANCED,
+            redact_fields=("*.raw_*",),
+            mask_fields=("*.subject_id", _EVIDENCE_OBSERVER_FIELD),
+        )
 
     @classmethod
     def full_content(cls) -> PrivacyProfile:
@@ -234,6 +233,12 @@ def redact_value(value: Any, profile: PrivacyProfile | None = None, path: str = 
         result: dict[str, Any] = {}
         for key, item in value.items():
             child_path = f"{path}.{key}" if path else key
+            if not path and key == _EVIDENCE_SOURCE_FIELD and item in EVIDENCE_SOURCES:
+                # Exempt rather than reject: hiding it would make the event read
+                # as "unspecified", and catch-all patterns such as "*" must keep
+                # working for existing profiles.
+                result[key] = item
+                continue
             if _matches(child_path, key, active.omit_fields):
                 continue
             if _matches(child_path, key, active.hash_fields):

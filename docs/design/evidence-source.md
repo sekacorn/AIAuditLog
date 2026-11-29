@@ -79,10 +79,12 @@ Rules for choosing a value:
   value from the shape of the input.
 - A producer must not write `independent` about its own actions (rule 2).
 - `aiaudit redact`, exports and the planned OTLP exporter keep the value as it
-  is. It isn't sensitive. A privacy profile whose redact, hash, mask, omit or
-  key-pattern rules match `evidence_source` is rejected with a clear error
-  (D5). The optional `evidence_observer` name *is* subject to redaction like
-  any other field. A redacted or omitted observer leaves the event valid.
+  is. It isn't sensitive. Redaction **exempts** a top-level `evidence_source`
+  whose value is one of the three sources, so no profile rule can hide or
+  rewrite it, and existing profiles with catch-all patterns such as `*` keep
+  working (D5, revised). The optional `evidence_observer` name *is* subject to
+  redaction like any other field, and the balanced profile masks it by
+  default. A redacted or omitted observer leaves the event valid.
 
 ## 5. Reading a missing value
 
@@ -174,7 +176,7 @@ Compatibility rules under A:
    filter. The markdown report adds counts per value, `unspecified` included.
 5. `ecosystem.py`: pass-through argument (section 4).
 6. `migration.py`: the rules in section 6.
-7. `privacy.py`: refuse profiles that target `evidence_source` (D5).
+7. `privacy.py`: exempt a top-level `evidence_source` from redaction (D5, revised).
 8. Docs: `event-envelope.md` and `security.md` get the definitions, plus
    "attested, not proof".
 
@@ -216,8 +218,8 @@ Compatibility rules under A:
   it is recomputed. Mixed chains verify.
 - **Migration:** no in-place upgrade, downgrade refused, and the document is
   unchanged.
-- **Pass-through:** redact, export and the ecosystem adapters keep the value. A
-  profile targeting it is refused.
+- **Pass-through:** redact, export and the ecosystem adapters keep the value,
+  including under catch-all profiles.
 - **Schema:** every fixture validates, or fails, against the right schema file.
   This needs a JSON Schema validator in tests, the same `jsonschema`
   dev-dependency question as the OTLP design (D7 there).
@@ -281,7 +283,7 @@ The owner accepted every recommended option, with these additions:
 | D2 | One value per event; the weakest source wins. |
 | D3 | Provider-reported usage counts as `runtime`. |
 | D4 | A typed, optional `evidence_observer` field in 1.1: 1 to 256 printable characters, no surrounding whitespace, allowed only with `independent`. Redaction applies to the observer name, not to `evidence_source`. |
-| D5 | Profiles that target `evidence_source` are refused. |
+| D5 | Revised after review: a top-level `evidence_source` is exempt from redaction. Profiles are no longer refused, because refusing would break existing catch-all profiles such as `*`. The balanced profile masks `evidence_observer` by default. |
 | D6 | Writers emit `1.0` unless an evidence field is set. |
 | Schema fix | Fixed in this work, as its own commit: the `1.0` schema pins `schema_version` to `"1.0"` and requires `data`. A new `audit-event-v1.1` file is added. The Python model still fills in `data` when an input omits it. |
 | Dev dependency | `jsonschema` was approved as a dev-only dependency. |

@@ -210,9 +210,29 @@ def test_no_in_place_upgrade_and_no_downgrade() -> None:
 
 
 @pytest.mark.parametrize("rule", ["redact_fields", "hash_fields", "mask_fields", "omit_fields", "redact_key_patterns"])
-def test_profiles_may_not_target_evidence_source(rule: str) -> None:
-    with pytest.raises(ValueError, match="must not target evidence_source"):
-        PrivacyProfile(**{rule: ("evidence_*",)})
+@pytest.mark.parametrize("pattern", ["*", "evidence_*", "evidence_source"])
+def test_catch_all_profiles_still_load_and_keep_evidence_source(rule: str, pattern: str) -> None:
+    profile = PrivacyProfile(**{rule: (pattern,)})
+    document = _load(EXAMPLES / "independent.json")
+    redacted = redact_value(document, profile)
+    assert redacted["evidence_source"] == "independent"
+
+
+def test_exemption_covers_only_a_top_level_evidence_source_value() -> None:
+    profile = PrivacyProfile(redact_fields=("*",))
+    nested = redact_value({"data": {"evidence_source": "secret-ish"}}, profile)
+    assert nested["data"] == "[REDACTED]"
+    bogus = redact_value({"evidence_source": "not-a-source"}, profile)
+    assert bogus["evidence_source"] == "[REDACTED]"
+
+
+def test_balanced_profile_masks_the_observer_by_default() -> None:
+    document = _load(EXAMPLES / "independent.json")
+    redacted = redact_value(document, PrivacyProfile.balanced())
+    assert redacted["evidence_source"] == "independent"
+    assert redacted["evidence_observer"] != "egress-proxy"
+    assert set(redacted["evidence_observer"][2:-2]) == {"*"}
+    AuditEvent.model_validate(redacted)
 
 
 def test_redaction_keeps_evidence_source_and_may_redact_observer() -> None:
