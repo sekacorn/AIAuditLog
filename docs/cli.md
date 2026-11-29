@@ -15,6 +15,7 @@ Commands:
 - `checkpoint verify CHECKPOINT --log LOG --public-key KEY`: also require a valid checkpoint signature.
 - `export LOG --format jsonl|json|csv|markdown --output PATH --compress`: export events, optionally with gzip.
 - `redact LOG --profile PROFILE --output PATH`: write redacted JSONL.
+- `export-otlp LOG --output PATH [--signal logs|traces] [--profile PROFILE] [--allow-unverified]`: write an offline OTLP/JSON Lines file mapped to the GenAI semantic conventions, plus a `.manifest.json` sidecar. It refuses a failing chain unless `--allow-unverified` is given, which marks the output itself unverified. Nothing is sent over the network. The export is a derived view, not evidence of the chain.
 - `compress PATH`: create a deterministic gzip copy.
 - `rotate LOG`: rotate a stream to the next numbered path.
 - `migrate EVENT --output PATH`: migrate an early event document.

@@ -19,6 +19,7 @@ Additional helpers:
 - `ai_audit_log.migration` for conservative early-schema migration.
 - `ai_audit_log.checkpoint_policy` for signed checkpoint policy checks.
 - `ai_audit_log.otel` for W3C Trace Context correlation helpers.
+- `ai_audit_log.otlp` for the offline OTLP/JSON file exporter (`export_otlp`).
 - `ai_audit_log.ecosystem` for neutral dictionary adapters.
 - `ai_audit_log.evidence` for reading the attested `evidence_source` claim
   (`effective_evidence_source(event)` returns `unspecified` when it is missing).

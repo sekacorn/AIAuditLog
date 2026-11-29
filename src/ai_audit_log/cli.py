@@ -12,9 +12,11 @@ from ai_audit_log import __version__
 from ai_audit_log.chain import ChainVerifier
 from ai_audit_log.checkpoint import Checkpoint, create_checkpoint, verify_signed_checkpoint
 from ai_audit_log.compression import gzip_file
+from ai_audit_log.exceptions import IntegrityError, PrivacyError
 from ai_audit_log.exports import export_events
 from ai_audit_log.migration import migrate_event_document
 from ai_audit_log.models import AuditEvent
+from ai_audit_log.otlp import export_otlp
 from ai_audit_log.privacy import PrivacyProfile, redact_value
 from ai_audit_log.query import filter_events
 from ai_audit_log.reports import inspect_event, markdown_report, summarize_events
@@ -251,6 +253,60 @@ def migrate(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result.document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     _echo_json({"changed": result.changed, "warnings": result.warnings, "output": str(output)})
+
+
+@app.command("export-otlp")
+def export_otlp_cmd(
+    log: Annotated[Path, typer.Argument(help="JSONL log path (one stream; export rotated files separately).")],
+    output: Annotated[Path, typer.Option("--output", help="Local OTLP/JSON Lines output path (.jsonl).")],
+    signal: Annotated[
+        str, typer.Option("--signal", help="logs (one record per event) or traces (derived spans).")
+    ] = "logs",
+    profile: Annotated[Path | None, typer.Option("--profile", help="Privacy YAML profile.")] = None,
+    allow_unverified: Annotated[
+        bool,
+        typer.Option("--allow-unverified", help="Export a failing chain anyway; the output is marked unverified."),
+    ] = False,
+    exported_at: Annotated[
+        str | None, typer.Option("--exported-at", help="Optional timestamp for the manifest.")
+    ] = None,
+) -> None:
+    """Write an offline OTLP/JSON file mapped to the GenAI semantic conventions.
+
+    The export is a derived view, not evidence of the hash chain. Nothing is
+    sent over the network.
+    """
+
+    if "://" in str(log) or "://" in str(output):
+        raise typer.BadParameter("LOG and --output must be local file paths, not URLs")
+    privacy = PrivacyProfile.from_file(str(profile)) if profile is not None else None
+    if signal not in ("logs", "traces"):
+        raise typer.BadParameter("--signal must be logs or traces")
+    try:
+        result = export_otlp(
+            _read_log(log),
+            output=output,
+            source_path=log,
+            signal="logs" if signal == "logs" else "traces",
+            privacy_profile=privacy,
+            allow_unverified=allow_unverified,
+            exported_at=exported_at,
+        )
+    except (IntegrityError, PrivacyError) as exc:
+        _echo_json({"ok": False, "error": str(exc)})
+        raise typer.Exit(1) from exc
+    _echo_json(
+        {
+            "ok": True,
+            "output": str(result.output),
+            "manifest": str(result.manifest),
+            "signal": result.signal,
+            "records": result.record_count,
+            "lines": result.line_count,
+            "chain_verified": result.chain_verified,
+            "evidence": "derived view; verify the source stream with `aiaudit verify`",
+        }
+    )
 
 
 @app.command()

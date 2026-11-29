@@ -1,0 +1,65 @@
+{
+  "chain": {
+    "issues": [],
+    "verified": true,
+    "verified_by": "exporter at export time (attested)"
+  },
+  "dropped": {},
+  "evidence": "derived-view; not evidence of the hash chain; verify the source stream",
+  "mapping_version": "otlp-genai.v1",
+  "output": {
+    "file": "policy-and-other.logs.otlp.jsonl",
+    "lines": 1,
+    "records": 4,
+    "sha256": "sha256:963092d5b391eb5387c7976c4182326ffcb307537d3632c2144ab28ec4e796c4"
+  },
+  "pins": {
+    "genai_semconv": "semantic-conventions-genai@v0.1.0",
+    "otlp_proto": "opentelemetry-proto@v1.11.1",
+    "semconv": "semantic-conventions@v1.45.0"
+  },
+  "redaction": {
+    "classification_redact": [
+      "restricted"
+    ],
+    "full_content_enabled": false,
+    "hash_fields": [],
+    "mask_fields": [],
+    "mode": "minimal",
+    "redact_classified_payloads": true,
+    "redact_fields": [],
+    "redact_key_patterns": [
+      "access_token",
+      "api_key",
+      "authorization",
+      "cookie",
+      "credential",
+      "passwd",
+      "password",
+      "private_key",
+      "refresh_token",
+      "secret",
+      "token"
+    ],
+    "replacement": "[REDACTED]"
+  },
+  "schema_version": "otlp-export-manifest.v1",
+  "signal": "logs",
+  "source": {
+    "event_count": 4,
+    "file": "policy-and-other.jsonl",
+    "first_sequence": 1,
+    "last_sequence": 4,
+    "sha256": "sha256:ba68f61fe252bb5f339887ea5585d427bef54459bd30348e298eb1237c849da0",
+    "stream_id": "policy-and-other",
+    "terminal_digest": "sha256:cce5a96a89ba2917b3341e95388a2996374571841fb702f095260149046f20b8"
+  },
+  "unmapped": {
+    "data.anything": 1,
+    "data.hits": 1,
+    "data.index": 1,
+    "data.reason": 1,
+    "extensions.example": 1,
+    "outcome.details.pid": 1
+  }
+}
