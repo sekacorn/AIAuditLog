@@ -13,7 +13,7 @@
     "file": "tampered.allow-unverified.logs.otlp.jsonl",
     "lines": 1,
     "records": 2,
-    "sha256": "sha256:53cf6f6ce4d1eea9d9c7d0ff0c615e1688d379c778b59e366a535456e02e5276"
+    "sha256": "sha256:3895df11efbf8ed39b9a976fccd5269ddf9b4a3a55bb169436b7c8054fe93446"
   },
   "pins": {
     "genai_semconv": "semantic-conventions-genai@v0.1.0",

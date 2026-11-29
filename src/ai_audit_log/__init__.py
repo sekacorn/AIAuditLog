@@ -45,4 +45,4 @@ __all__ = [
     "verify_signed_checkpoint",
 ]
 
-__version__ = "0.2.0b3"
+__version__ = "0.2.0b4"

@@ -11,7 +11,7 @@
     "file": "model-tool-agent.traces.otlp.jsonl",
     "lines": 1,
     "records": 4,
-    "sha256": "sha256:67bf654c60b14686b39ebb13a061d5ce4d0e5c4d99605c196d360b328b9251cf"
+    "sha256": "sha256:fba4af52222cefa63f8443e99964c4161a9318f1a264066a58541730f7f564db"
   },
   "pins": {
     "genai_semconv": "semantic-conventions-genai@v0.1.0",

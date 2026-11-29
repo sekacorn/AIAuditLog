@@ -13,7 +13,7 @@
     "file": "restricted.logs.otlp.jsonl",
     "lines": 1,
     "records": 1,
-    "sha256": "sha256:1f8b65a3fae1690a1a6a1283c343e83be0cf16100291c41cb9bfaf7cda445fc9"
+    "sha256": "sha256:882dee624dd652351371569a7a06bed70ab4fe175bcb49259bc574a63e3e48c6"
   },
   "pins": {
     "genai_semconv": "semantic-conventions-genai@v0.1.0",
