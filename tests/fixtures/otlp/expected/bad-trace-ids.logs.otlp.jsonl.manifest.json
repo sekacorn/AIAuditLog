@@ -14,7 +14,7 @@
     "file": "bad-trace-ids.logs.otlp.jsonl",
     "lines": 1,
     "records": 3,
-    "sha256": "sha256:754b426ba7af7c827061818720138fd609652cc8b8cf2f3f95115b542b94fda0"
+    "sha256": "sha256:f0b6df37d111e3b601712275716b94c3ce191b2e5ed1874814e10f45fbe055c3"
   },
   "pins": {
     "genai_semconv": "semantic-conventions-genai@v0.1.0",
