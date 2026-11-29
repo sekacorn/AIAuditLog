@@ -294,9 +294,9 @@ class _Mapper:
         attrs["aiauditlog.chain.verified"] = self.chain_verified
 
         for section in ("extensions", "policy", "ontology", "benchmark"):
-            for key in sorted(redacted.get(section) or {}):
+            for key in sorted(_mapping(redacted.get(section))):
                 self.stats.unmapped[f"{section}.{key}"] += 1
-        for key in sorted((redacted.get("outcome") or {}).get("details") or {}):
+        for key in sorted(_mapping(_mapping(redacted.get("outcome")).get("details"))):
             self.stats.unmapped[f"outcome.details.{key}"] += 1
 
         if self._payload_withheld(event):
@@ -340,7 +340,7 @@ class _Mapper:
         attrs: dict[str, Any],
     ) -> None:
         event_type = event.event_type
-        data = redacted.get("data") or {}
+        data = _mapping(redacted.get("data"))
         mapped: set[str] = set()
         fields: tuple[tuple[str, str, _Kind], ...] = ()
         if event_type.startswith("model."):
@@ -494,6 +494,16 @@ def _scrub_attributes(attrs: dict[str, Any]) -> set[str]:
             attrs[key] = cleaned
             changed.add(key)
     return changed
+
+
+def _mapping(value: Any) -> dict[str, Any]:
+    """Return ``value`` if it is a dict, else an empty one.
+
+    A profile can redact a whole section (``"*"`` turns ``data`` or
+    ``outcome`` into the replacement string), so never assume a dict.
+    """
+
+    return value if isinstance(value, dict) else {}
 
 
 def _lookup(document: dict[str, Any], path: str) -> tuple[bool, Any]:

@@ -20,7 +20,7 @@ from ai_audit_log.cli import app
 from ai_audit_log.exceptions import IntegrityError, PrivacyError
 from ai_audit_log.models import AuditEvent
 from ai_audit_log.otlp import MAX_RECORDS_PER_LINE, _scrub_secrets, _strip_url_secrets, export_otlp, local_path
-from ai_audit_log.privacy import PrivacyProfile
+from ai_audit_log.privacy import PrivacyMode, PrivacyProfile
 from ai_audit_log.schema import OTLP_SCHEMA_NAMES, packaged_schema, schema_names
 from ai_audit_log.storage import JsonlStore
 
@@ -588,6 +588,19 @@ def test_unknown_signal_is_rejected(tmp_path: Path) -> None:
         app, ["export-otlp", str(FIXTURES / "model-tool-agent.jsonl"), "--output", str(tmp_path / "o"), "--signal", "x"]
     )
     assert result.exit_code != 0
+
+
+def test_profile_that_redacts_whole_sections_does_not_crash(tmp_path: Path) -> None:
+    # "*" turns data, outcome and the other sections into the replacement
+    # string; the exporter must treat them as empty, not index into them.
+    profile = PrivacyProfile(mode=PrivacyMode.BALANCED, redact_fields=("*",))
+    for name in ("model-tool-agent", "policy-and-other"):
+        source = FIXTURES / f"{name}.jsonl"
+        output = tmp_path / f"{name}.jsonl"
+        export_otlp(_events(f"{name}.jsonl"), output=output, source_path=source, privacy_profile=profile)
+        records = [record for document in _lines(output) for record in _records(document)]
+        assert records
+        assert all(_attrs(record)["aiauditlog.redacted"] == {"boolValue": True} for record in records)
 
 
 # Bounds -----------------------------------------------------------------------
