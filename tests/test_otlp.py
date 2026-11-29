@@ -19,7 +19,7 @@ from ai_audit_log.chain import append_integrity
 from ai_audit_log.cli import app
 from ai_audit_log.exceptions import IntegrityError, PrivacyError
 from ai_audit_log.models import AuditEvent
-from ai_audit_log.otlp import MAX_RECORDS_PER_LINE, _scrub_secrets, _strip_url_secrets, export_otlp
+from ai_audit_log.otlp import MAX_RECORDS_PER_LINE, _scrub_secrets, _strip_url_secrets, export_otlp, local_path
 from ai_audit_log.privacy import PrivacyProfile
 from ai_audit_log.schema import OTLP_SCHEMA_NAMES, packaged_schema, schema_names
 from ai_audit_log.storage import JsonlStore
@@ -535,12 +535,52 @@ def test_no_opentelemetry_or_protobuf_import(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stderr
 
 
-@pytest.mark.parametrize("target", ["http://collector.test:4318/v1/logs", "https://example.test/out.jsonl"])
-def test_url_outputs_are_rejected(tmp_path: Path, target: str) -> None:
-    with pytest.raises(ValueError, match="local file path"):
-        export_otlp(_events("model-tool-agent.jsonl"), output=target, source_path=FIXTURES / "model-tool-agent.jsonl")
-    result = RUNNER.invoke(app, ["export-otlp", str(FIXTURES / "model-tool-agent.jsonl"), "--output", target])
+_URL_TARGETS = ["http://collector.test:4318/v1/logs", "https://example.test/out.jsonl", "s3://bucket/out.jsonl"]
+
+
+@pytest.mark.parametrize("target", _URL_TARGETS)
+def test_url_outputs_are_rejected_and_nothing_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str
+) -> None:
+    # Run inside an empty directory so a regression that writes to a collapsed
+    # "https:/..." path lands here, where the final assertion catches it.
+    monkeypatch.chdir(tmp_path)
+    source = FIXTURES / "model-tool-agent.jsonl"
+    for output in (target, Path(target)):  # Path() collapses "//" on POSIX
+        with pytest.raises(ValueError, match="local file path"):
+            export_otlp(_events("model-tool-agent.jsonl"), output=output, source_path=source)
+    result = RUNNER.invoke(app, ["export-otlp", str(source), "--output", target])
     assert result.exit_code != 0
+    assert "local file path" in result.output
+    result = RUNNER.invoke(app, ["export-otlp", target, "--output", "out.jsonl"])
+    assert result.exit_code != 0
+    result = RUNNER.invoke(app, ["export-otlp", str(source), "--output", "out.jsonl", "--profile", target])
+    assert result.exit_code != 0
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("value", "rejected"),
+    [
+        ("https://x.test/y", True),
+        ("https:/x.test/y", True),  # POSIX Path("https://x.test/y")
+        ("https:\\x.test\\y", True),  # Windows Path("https://x.test/y")
+        ("file:/etc/passwd", True),
+        ("s3://bucket/key", True),
+        ("C:\\tmp\\out.jsonl", False),
+        ("C:/tmp/out.jsonl", False),
+        ("out.jsonl", False),
+        ("dir/out.jsonl", False),
+        ("/abs/out.jsonl", False),
+        ("a:b.jsonl", False),
+    ],
+)
+def test_local_path_check(value: str, rejected: bool) -> None:
+    if rejected:
+        with pytest.raises(ValueError, match="local file path"):
+            local_path(value, "output")
+    else:
+        assert local_path(value, "output") == Path(value)
 
 
 def test_unknown_signal_is_rejected(tmp_path: Path) -> None:

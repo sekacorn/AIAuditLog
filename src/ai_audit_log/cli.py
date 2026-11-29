@@ -16,7 +16,7 @@ from ai_audit_log.exceptions import IntegrityError, PrivacyError
 from ai_audit_log.exports import export_events
 from ai_audit_log.migration import migrate_event_document
 from ai_audit_log.models import AuditEvent
-from ai_audit_log.otlp import export_otlp
+from ai_audit_log.otlp import export_otlp, local_path
 from ai_audit_log.privacy import PrivacyProfile, redact_value
 from ai_audit_log.query import filter_events
 from ai_audit_log.reports import inspect_event, markdown_report, summarize_events
@@ -257,12 +257,14 @@ def migrate(
 
 @app.command("export-otlp")
 def export_otlp_cmd(
-    log: Annotated[Path, typer.Argument(help="JSONL log path (one stream; export rotated files separately).")],
-    output: Annotated[Path, typer.Option("--output", help="Local OTLP/JSON Lines output path (.jsonl).")],
+    # Taken as str, not Path: on POSIX Path("https://x/y") collapses to
+    # "https:/x/y", which would hide a URL from the local-path check.
+    log: Annotated[str, typer.Argument(help="JSONL log path (one stream; export rotated files separately).")],
+    output: Annotated[str, typer.Option("--output", help="Local OTLP/JSON Lines output path (.jsonl).")],
     signal: Annotated[
         str, typer.Option("--signal", help="logs (one record per event) or traces (derived spans).")
     ] = "logs",
-    profile: Annotated[Path | None, typer.Option("--profile", help="Privacy YAML profile.")] = None,
+    profile: Annotated[str | None, typer.Option("--profile", help="Privacy YAML profile.")] = None,
     allow_unverified: Annotated[
         bool,
         typer.Option("--allow-unverified", help="Export a failing chain anyway; the output is marked unverified."),
@@ -277,16 +279,20 @@ def export_otlp_cmd(
     sent over the network.
     """
 
-    if "://" in str(log) or "://" in str(output):
-        raise typer.BadParameter("LOG and --output must be local file paths, not URLs")
-    privacy = PrivacyProfile.from_file(str(profile)) if profile is not None else None
+    try:
+        log_path = local_path(log, "LOG")
+        output_path = local_path(output, "--output")
+        profile_path = local_path(profile, "--profile") if profile is not None else None
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    privacy = PrivacyProfile.from_file(str(profile_path)) if profile_path is not None else None
     if signal not in ("logs", "traces"):
         raise typer.BadParameter("--signal must be logs or traces")
     try:
         result = export_otlp(
-            _read_log(log),
-            output=output,
-            source_path=log,
+            _read_log(log_path),
+            output=output_path,
+            source_path=log_path,
             signal="logs" if signal == "logs" else "traces",
             privacy_profile=privacy,
             allow_unverified=allow_unverified,

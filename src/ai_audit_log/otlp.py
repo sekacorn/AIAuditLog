@@ -652,9 +652,28 @@ def _sha256_file(path: Path) -> str:
     return f"sha256:{digest.hexdigest()}"
 
 
+# A scheme followed by ":/" or ":\". This also catches the forms pathlib
+# produces from a URL: "https:/x/y" on POSIX and "https:\x\y" on Windows.
+_URL_LIKE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*:[\\/]")
+# A Windows drive letter ("C:\..." or "C:/...") is a local path, not a scheme.
+_WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
 def _reject_url(path: Path | str, label: str) -> None:
-    if "://" in str(path):
+    text = str(path)
+    if "://" in text or (_URL_LIKE_RE.match(text) and not _WINDOWS_DRIVE_RE.match(text)):
         raise ValueError(f"{label} must be a local file path, not a URL")
+
+
+def local_path(value: str, label: str) -> Path:
+    """Return ``value`` as a Path after rejecting URLs.
+
+    Check the raw string *before* building a Path: on POSIX,
+    ``Path("https://x/y")`` collapses the double slash and would hide the URL.
+    """
+
+    _reject_url(value, label)
+    return Path(value)
 
 
 def export_otlp(
