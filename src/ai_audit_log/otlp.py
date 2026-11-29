@@ -255,6 +255,13 @@ class _Mapper:
         put("schema_version", "aiauditlog.schema_version", "str")
         put("event_id", "aiauditlog.event_id", "str")
         put("event_type", "aiauditlog.event_type", "str")
+        # Producer-attested provenance (schema 1.1). No GenAI semantic
+        # convention covers it, so it stays in the aiauditlog namespace. An
+        # event without it exports neither key; "unspecified" is a reader-side
+        # label and is never written. evidence_source is exempt from redaction;
+        # evidence_observer goes through the privacy profile like any field.
+        put("evidence_source", "aiauditlog.evidence_source", "str")
+        put("evidence_observer", "aiauditlog.evidence_observer", "str")
         for field, key in (
             ("actor_id", "aiauditlog.actor.id"),
             ("actor_type", "aiauditlog.actor.type"),

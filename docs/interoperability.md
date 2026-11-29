@@ -43,6 +43,12 @@ conformant GenAI instrumentation: for example, `gen_ai.operation.name` is not
 set for model calls, because the audit event does not record whether a call
 was chat, completion or embeddings.
 
+`evidence_source` and `evidence_observer` (event schema 1.1) are exported as
+`aiauditlog.evidence_source` and `aiauditlog.evidence_observer`. They are the
+producer's attested claims, not verified by AIAuditLog or by the exporter.
+There is no GenAI semantic-convention name for either. Events without an
+`evidence_source` carry neither attribute.
+
 The mapping is documented in
 [`docs/design/otlp-genai-exporter.md`](design/otlp-genai-exporter.md). An export
 is a lossy, possibly redacted, derived view and **not evidence of the hash

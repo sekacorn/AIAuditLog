@@ -37,6 +37,7 @@ GOLDEN_CASES = [
     ("secrets", "logs"),
     ("restricted", "logs"),
     ("bad-trace-ids", "logs"),
+    ("evidence-source", "logs"),
 ]
 
 
@@ -92,6 +93,74 @@ def test_golden_output(tmp_path: Path, name: str, signal: str) -> None:
     manifest = json.loads((tmp_path / f"{output.name}.manifest.json").read_text(encoding="utf-8"))
     _compare_manifest(manifest, json.loads(Path(f"{expected}.manifest.json").read_text(encoding="utf-8")), source)
     assert manifest["output"]["sha256"] == _sha(output)
+
+
+def test_golden_output_evidence_balanced(tmp_path: Path) -> None:
+    source = FIXTURES / "evidence-source.jsonl"
+    output = tmp_path / "evidence-source.balanced.logs.otlp.jsonl"
+    export_otlp(
+        _events("evidence-source.jsonl"), output=output, source_path=source, privacy_profile=PrivacyProfile.balanced()
+    )
+    expected = EXPECTED / output.name
+    assert output.read_text(encoding="utf-8") == expected.read_text(encoding="utf-8")
+    manifest = json.loads((tmp_path / f"{output.name}.manifest.json").read_text(encoding="utf-8"))
+    _compare_manifest(manifest, json.loads(Path(f"{expected}.manifest.json").read_text(encoding="utf-8")), source)
+
+
+# Evidence source ----------------------------------------------------------------
+
+
+def _evidence(record: dict[str, Any]) -> tuple[Any, Any]:
+    attrs = _attrs(record)
+    source = attrs.get("aiauditlog.evidence_source")
+    observer = attrs.get("aiauditlog.evidence_observer")
+    return (
+        source["stringValue"] if source else None,
+        observer["stringValue"] if observer else None,
+    )
+
+
+def test_evidence_fields_are_exported_as_attested_attributes(tmp_path: Path) -> None:
+    source = FIXTURES / "evidence-source.jsonl"
+    output = tmp_path / "out.jsonl"
+    export_otlp(_events("evidence-source.jsonl"), output=output, source_path=source)
+    records = [record for document in _lines(output) for record in _records(document)]
+    assert [_evidence(record) for record in records] == [
+        (None, None),
+        ("model", None),
+        ("runtime", None),
+        ("independent", None),
+        ("independent", "sidecar-observer-01"),
+    ]
+    text = output.read_text(encoding="utf-8")
+    assert "unspecified" not in text
+    assert "gen_ai.evidence" not in text
+    assert not any(key.startswith("gen_ai.") and "evidence" in key for record in records for key in _attrs(record))
+
+
+def test_balanced_profile_masks_observer_but_not_source(tmp_path: Path) -> None:
+    source = FIXTURES / "evidence-source.jsonl"
+    output = tmp_path / "out.jsonl"
+    export_otlp(
+        _events("evidence-source.jsonl"), output=output, source_path=source, privacy_profile=PrivacyProfile.balanced()
+    )
+    records = [record for document in _lines(output) for record in _records(document)]
+    evidence_source, observer = _evidence(records[-1])
+    assert evidence_source == "independent"
+    assert observer is not None and observer != "sidecar-observer-01"
+    assert "sidecar-observer-01" not in output.read_text(encoding="utf-8")
+    masked = _attrs(records[-1])["aiauditlog.masked_keys"]["arrayValue"]["values"]
+    assert {"stringValue": "aiauditlog.evidence_observer"} in masked
+
+
+def test_catch_all_profile_keeps_evidence_source_and_drops_observer(tmp_path: Path) -> None:
+    profile = PrivacyProfile(mode=PrivacyMode.BALANCED, redact_fields=("*",))
+    source = FIXTURES / "evidence-source.jsonl"
+    output = tmp_path / "out.jsonl"
+    export_otlp(_events("evidence-source.jsonl"), output=output, source_path=source, privacy_profile=profile)
+    records = [record for document in _lines(output) for record in _records(document)]
+    assert _evidence(records[-1]) == ("independent", None)
+    assert "sidecar-observer-01" not in output.read_text(encoding="utf-8")
 
 
 def test_export_is_deterministic(tmp_path: Path) -> None:

@@ -129,6 +129,8 @@ Each output line is one `LogsData` object:
 | `schema_version` | `aiauditlog.schema_version` | |
 | `event_id` | `aiauditlog.event_id` | |
 | `event_type` | `aiauditlog.event_type` | |
+| `evidence_source` (schema 1.1) | `aiauditlog.evidence_source` | The producer's attested claim, copied as-is (it is exempt from redaction). No GenAI semantic convention covers it, so it stays in the `aiauditlog` namespace. An event without it gets no key; the reader-side label `unspecified` is never written. |
+| `evidence_observer` (schema 1.1) | `aiauditlog.evidence_observer` | Attested. Goes through the privacy profile like any field; the balanced profile masks it. |
 | `actor.actor_id` / `actor_type` / `roles` / `delegated_by` / `session_id` | `aiauditlog.actor.id` / `.type` / `.roles` (string array) / `.delegated_by` / `.session_id` | `session_id` is not mapped to `gen_ai.conversation.id`. An audit session is not the same thing as a model conversation. |
 | `subject.subject_type` / `subject_id` / `classification` | `aiauditlog.subject.type` / `.id` / `.classification` | The balanced privacy profile masks `subject_id`. |
 | `correlation.request_id` / `workflow_id` / `run_id` / `parent_event_id` | `aiauditlog.correlation.*` | |
