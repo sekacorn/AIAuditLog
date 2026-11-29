@@ -3,7 +3,7 @@
 AIAuditLog provides portable, privacy-aware, tamper-evident evidence for AI
 models, agents, tools, policies, reviews, and workflow outcomes.
 
-AIAuditLog `0.2.0b2` is public Beta software with documented limitations, not
+AIAuditLog `0.2.0b3` is public Beta software with documented limitations, not
 production certification.
 
 ## Why AI Audit Logs Are Different
@@ -212,7 +212,10 @@ package does not claim CloudEvents compliance.
 
 Beta releases (see the [changelog](CHANGELOG.md) for details):
 
-- `0.2.0b2` (latest): privacy-profile reads are bounded to the configured byte limit before
+- `0.2.0b3` (latest): event schema `1.1` with an optional, attested `evidence_source`
+  (readers at or below 0.2.0b2 cannot read `1.1` events), a stricter published `audit-event-v1`
+  schema, and an offline OTLP/JSON file exporter (`aiaudit export-otlp`).
+- `0.2.0b2`: privacy-profile reads are bounded to the configured byte limit before
   YAML parsing.
 - `0.2.0b1`: first Beta. Chained JSONL appends coordinate across cooperating local writers;
   rotated files are independently verifiable chains; unsupported chain and digest algorithms

@@ -4,6 +4,20 @@ All notable changes to AIAuditLog are documented here.
 
 ## Unreleased
 
+## 0.2.0b3 - 2026-11-29
+
+### Breaking and behavior changes
+
+Read these before upgrading:
+
+- **New event schema version `1.1`.** Readers at or below 0.2.0b2 reject `1.1` events with `unsupported schema_version`. Upgrade every reader before any writer sets `evidence_source` or `evidence_observer`. Events without those fields are still written as `1.0`, and `1.0` events, digests, chains and checkpoints are unchanged.
+- **The published `audit-event-v1` JSON Schema is stricter.** `data` is now required, and `schema_version` must be the constant `"1.0"`. Documents that omit `data`, or that carry another version, now fail validation against the packaged schema. The Python model is unchanged and still fills in `data` when an input omits it.
+- **`PrivacyProfile.balanced()` masks `evidence_observer`.** `evidence_source` is never redacted by any profile.
+- **The OTLP exporter rewrites secret-shaped values** in every exported string and lists the changed attributes in a new `aiauditlog.scrubbed_keys` attribute.
+- **The OTLP exporter accepts only local file paths.** For the input log, `--output` and `--profile` it rejects URLs (any `scheme:/` or `scheme:\` other than a Windows drive letter), UNC shares (`//server/share`, `\\server\share`) and Windows device paths (`\\?\`, `\\.\`).
+
+### Details
+
 - Add event schema version `1.1` with an optional `evidence_source` field (`model`, `runtime` or `independent`) and an optional, bounded `evidence_observer` name, allowed only with `independent`. Both are the producer's attested claims; AIAuditLog digests them but never checks them. `EventBuilder.create` writes `1.1` only when one is set, and `1.0` otherwise.
 - **Readers at or below 0.2.0b2 cannot read `1.1` events.** They reject them with `unsupported schema_version`. Upgrade every reader before any writer emits `evidence_source`. `1.0` events, their digests, chains and checkpoints are unchanged.
 - Readers report a missing value as `unspecified` (`ai_audit_log.evidence.effective_evidence_source`). It is never written and never treated as another value. `query --evidence-source` and the summary and Markdown reports show it separately.
@@ -20,7 +34,7 @@ All notable changes to AIAuditLog are documented here.
 - Add packaged JSON Schemas `otlp-logs-export-v1`, `otlp-traces-export-v1` and `otlp-export-manifest-v1`.
 - Add `jsonschema` to the `dev` extra (tests only; not a runtime dependency).
 - The exporter scrubs every exported string value: URLs anywhere in a string lose userinfo, `;params`, query and fragment; webhook and credential-like path segments, known token shapes, `Bearer`/`Basic` values and `password=`-style pairs are replaced with `[REDACTED]`. Changed keys are listed in `aiauditlog.scrubbed_keys`. This is pattern-based, not a guarantee.
-- Track `tests/fixtures/**/*.jsonl` despite the repository-wide `*.jsonl` ignore rule.
+- The exporter no longer crashes when a privacy profile redacts whole sections (for example a catch-all `*` entry).
 
 ## 0.2.0b2 - 2026-11-21
 
