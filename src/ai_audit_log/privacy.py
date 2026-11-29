@@ -23,6 +23,7 @@ from ai_audit_log.bounds import (
 from ai_audit_log.constants import SECRET_KEYS
 
 DEFAULT_REPLACEMENT = "[REDACTED]"
+_EVIDENCE_SOURCE_FIELD = "evidence_source"
 
 _PROFILE_KEYS = {
     "mode",
@@ -111,6 +112,13 @@ class PrivacyProfile:
             raise ValueError("privacy profile flags must be booleans")
         if type(self.safe_excerpt_chars) is not int or not 0 <= self.safe_excerpt_chars <= MAX_PROFILE_STRING_CHARS:
             raise ValueError("safe_excerpt_chars is outside the supported range")
+        # evidence_source is an attested claim, not sensitive data. Hiding or
+        # rewriting it would make an event read as "unspecified", so no profile
+        # may target it. evidence_observer may be redacted like any other field.
+        field_rules = {"redact_fields", "redact_key_patterns", "hash_fields", "mask_fields", "omit_fields"}
+        for profile_name, profile_values in profile_fields:
+            if profile_name in field_rules and _matches(_EVIDENCE_SOURCE_FIELD, _EVIDENCE_SOURCE_FIELD, profile_values):
+                raise ValueError(f"{profile_name} must not target {_EVIDENCE_SOURCE_FIELD}")
 
     @classmethod
     def from_file(cls, path: str) -> PrivacyProfile:

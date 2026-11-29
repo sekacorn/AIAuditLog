@@ -20,6 +20,11 @@ Additional helpers:
 - `ai_audit_log.checkpoint_policy` for signed checkpoint policy checks.
 - `ai_audit_log.otel` for W3C Trace Context correlation helpers.
 - `ai_audit_log.ecosystem` for neutral dictionary adapters.
+- `ai_audit_log.evidence` for reading the attested `evidence_source` claim
+  (`effective_evidence_source(event)` returns `unspecified` when it is missing).
+
+`EventBuilder.create(..., evidence_source=..., evidence_observer=...)` records
+the caller's claim and writes schema version 1.1. Without them it writes 1.0.
 
 Use `verify_signed_checkpoint(checkpoint, events, public_keys=...)` when both
 stream and signature verification are required. `verify_checkpoint_policy` is a

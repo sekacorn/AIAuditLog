@@ -4,6 +4,16 @@ SCHEMA_VERSION = "1.0"
 """Default event schema version written by this package."""
 CHECKPOINT_SCHEMA_VERSION = "1.0"
 """Checkpoint document version; versioned separately from events."""
+EVIDENCE_SCHEMA_VERSION = "1.1"
+"""First event schema version that may carry evidence_source."""
+EVENT_SCHEMA_VERSIONS = (SCHEMA_VERSION, EVIDENCE_SCHEMA_VERSION)
+"""Event schema versions this package reads."""
+EVIDENCE_SOURCES = ("model", "runtime", "independent")
+"""Values a producer may write in evidence_source (an attested claim)."""
+EVIDENCE_UNSPECIFIED = "unspecified"
+"""Reader-side value for a missing evidence_source; never written."""
+MAX_EVIDENCE_OBSERVER_CHARS = 256
+"""Upper bound on the optional evidence_observer name."""
 PACKAGE_VERSION = "0.2.0b2"
 DIGEST_ALGORITHM = "sha256"
 CHAIN_ALGORITHM = "aiauditlog-sha256-chain-v1"

@@ -18,3 +18,35 @@ stream file, are included in event digests, and are checked during chain
 verification. Automatic rotation creates a new independent JSONL chain at
 sequence `1`; verify each rotated file separately rather than concatenating
 files.
+
+## Schema versions
+
+Events use schema version `1.0` or `1.1`. Version `1.0` is frozen and never
+carries the evidence fields. Version `1.1` adds two optional fields:
+
+- `evidence_source`: one of `model`, `runtime` or `independent`. It names where
+  the evidence for the event's outcome and typed data came from: model output,
+  the software that performed or mediated the action, or a separately operated
+  observer that took no part in the action. When evidence is mixed, producers
+  use the weakest source (`model` < `runtime` < `independent`). Only the
+  producer that builds the event sets it. AIAuditLog never infers it.
+- `evidence_observer`: an optional name for the observer, 1 to 256 printable
+  characters, allowed only with `independent`. Privacy profiles may redact,
+  mask, hash or omit it. No profile may target `evidence_source`.
+
+**Both are attested claims, not proof.** The hash chain shows that a value
+has not changed since it was recorded. It does not show that the value was
+true.
+
+Readers report a missing `evidence_source` as `unspecified`. That value
+is never written, and it is never treated as `runtime` or any other value.
+Explicit JSON `null` is rejected; omit the field instead.
+
+A missing field is not part of the event digest, so `1.0` events and their
+digests are unchanged. A present value is digested like any other field.
+`1.0` events are never upgraded in place, because changing `schema_version`
+changes the digest. One stream may mix `1.0` and `1.1` events.
+**Readers at or below 0.2.0b2 cannot read `1.1` events.** They reject them
+with `unsupported schema_version`.
+
+The packaged schemas are `audit-event-v1` (for `1.0`) and `audit-event-v1.1`.

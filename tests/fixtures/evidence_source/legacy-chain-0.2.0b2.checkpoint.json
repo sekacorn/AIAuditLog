@@ -1,0 +1,11 @@
+{
+  "chain_algorithm": "aiauditlog-sha256-chain-v1",
+  "checkpoint_digest": "sha256:c669f7a98840dbe31826af7aabc5e24510477f966bd210e001207c2670be26e9",
+  "created_time": "2026-11-29T14:55:25.066684Z",
+  "digest_algorithm": "sha256",
+  "event_count": 3,
+  "schema_version": "1.0",
+  "signatures": [],
+  "stream_id": "legacy-stream",
+  "terminal_digest": "sha256:219a7a3591bf7b3a263cb7349b486b8a971b0d4454d044ddd3d604898eb2686b"
+}

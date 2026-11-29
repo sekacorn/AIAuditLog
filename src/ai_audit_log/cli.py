@@ -126,6 +126,13 @@ def query(
     status: Annotated[str | None, typer.Option("--status")] = None,
     stream_id: Annotated[str | None, typer.Option("--stream-id")] = None,
     limit: Annotated[int, typer.Option("--limit")] = 100,
+    evidence_source: Annotated[
+        str | None,
+        typer.Option(
+            "--evidence-source",
+            help="model, runtime, independent, or unspecified (events that state none). An attested claim.",
+        ),
+    ] = None,
 ) -> None:
     """Filter a JSONL stream."""
 
@@ -135,6 +142,7 @@ def query(
         status=status,
         stream_id=stream_id,
         limit=limit,
+        evidence_source=evidence_source,
     )
     _echo_json([event.model_dump(mode="json", exclude_none=True) for event in events])
 

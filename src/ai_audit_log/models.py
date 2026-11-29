@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_serializer,
     field_validator,
     model_validator,
@@ -26,6 +27,10 @@ from ai_audit_log.bounds import (
 from ai_audit_log.constants import (
     CLASSIFICATIONS,
     CORE_EVENT_TYPES,
+    EVENT_SCHEMA_VERSIONS,
+    EVIDENCE_SCHEMA_VERSION,
+    EVIDENCE_UNSPECIFIED,
+    MAX_EVIDENCE_OBSERVER_CHARS,
     OUTCOME_STATUSES,
     RESERVED_NAMESPACES,
     SCHEMA_VERSION,
@@ -34,6 +39,7 @@ from ai_audit_log.ids import validate_event_id
 from ai_audit_log.time import format_rfc3339, parse_rfc3339, require_aware_utc
 
 JsonObject = dict[str, Any]
+EvidenceSource = Literal["model", "runtime", "independent"]
 
 
 class StrictModel(BaseModel):
@@ -281,6 +287,8 @@ class AuditEvent(StrictModel):
     benchmark: BenchmarkContext | None = None
     integrity: Integrity = Field(default_factory=Integrity)
     extensions: JsonObject = Field(default_factory=dict)
+    evidence_source: EvidenceSource | None = None
+    evidence_observer: str | None = None
 
     @field_validator("event_id")
     @classmethod
@@ -302,8 +310,33 @@ class AuditEvent(StrictModel):
     @field_validator("schema_version")
     @classmethod
     def validate_schema_version(cls, value: str) -> str:
-        if value != SCHEMA_VERSION:
+        if value not in EVENT_SCHEMA_VERSIONS:
             raise ValueError("unsupported schema_version")
+        return value
+
+    @field_validator("evidence_source", "evidence_observer", mode="before")
+    @classmethod
+    def reject_explicit_null(cls, value: object, info: ValidationInfo) -> object:
+        # In JSON documents a missing field and an explicit null would digest
+        # identically, giving two byte forms for one meaning, so JSON input must
+        # omit the field. Python input may pass None (for example a round trip
+        # through model_dump()), which means the same as omission.
+        if value is None and info.mode == "json":
+            raise ValueError("omit the field instead of writing null")
+        if value == EVIDENCE_UNSPECIFIED:
+            raise ValueError("'unspecified' is reader-side only; omit evidence_source instead")
+        return value
+
+    @field_validator("evidence_observer")
+    @classmethod
+    def validate_evidence_observer(cls, value: str | None) -> str | None:
+        if value is not None and (
+            not value or len(value) > MAX_EVIDENCE_OBSERVER_CHARS or not value.isprintable() or value != value.strip()
+        ):
+            raise ValueError(
+                f"evidence_observer must be 1 to {MAX_EVIDENCE_OBSERVER_CHARS} printable characters "
+                "without surrounding whitespace"
+            )
         return value
 
     @field_validator("event_time", "recorded_time", mode="before")
@@ -321,6 +354,11 @@ class AuditEvent(StrictModel):
     def validate_event_bounds(self) -> AuditEvent:
         if self.integrity.sequence is not None and self.integrity.sequence < 1:
             raise ValueError("sequence must begin at 1")
+        has_evidence = self.evidence_source is not None or self.evidence_observer is not None
+        if has_evidence and self.schema_version != EVIDENCE_SCHEMA_VERSION:
+            raise ValueError(f"evidence_source requires schema_version {EVIDENCE_SCHEMA_VERSION}")
+        if self.evidence_observer is not None and self.evidence_source != "independent":
+            raise ValueError("evidence_observer is allowed only when evidence_source is independent")
         document = self.model_dump(mode="json", exclude_none=True)
         validate_bounded_structure(
             document,

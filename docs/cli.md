@@ -8,7 +8,8 @@ Commands:
 - `append LOG --event EVENT --lock`: compatibility form; chained appends always use local coordination.
 - `verify LOG`: verify a chain.
 - `query LOG`: filter by event type, status, stream, and limit.
-- `summarize LOG`: summarize event types and outcomes.
+- `query LOG --evidence-source model|runtime|independent|unspecified`: filter on the producer's attested evidence source. `unspecified` selects events that state none.
+- `summarize LOG`: summarize event types, outcomes, and evidence-source counts.
 - `checkpoint create LOG --output PATH`: create a checkpoint.
 - `checkpoint verify CHECKPOINT --log LOG`: verify checkpoint and stream integrity.
 - `checkpoint verify CHECKPOINT --log LOG --public-key KEY`: also require a valid checkpoint signature.

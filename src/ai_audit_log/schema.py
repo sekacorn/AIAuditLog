@@ -6,9 +6,16 @@ import json
 from pathlib import Path
 from typing import Any
 
+from ai_audit_log.constants import (
+    EVIDENCE_SCHEMA_VERSION,
+    EVIDENCE_SOURCES,
+    MAX_EVIDENCE_OBSERVER_CHARS,
+    SCHEMA_VERSION,
+)
 from ai_audit_log.models import AuditEvent
 
-_SCHEMA_FILES = {"1.0": "audit-event-v1"}
+_SCHEMA_FILES = {SCHEMA_VERSION: "audit-event-v1", EVIDENCE_SCHEMA_VERSION: "audit-event-v1.1"}
+_EVIDENCE_FIELDS = ("evidence_source", "evidence_observer")
 
 
 def schema_names() -> list[str]:
@@ -22,7 +29,9 @@ def audit_event_schema(schema_version: str = "1.0") -> dict[str, Any]:
 
     The published schema pins ``schema_version`` to a constant and lists
     ``data`` as required, as documented in ``docs/event-envelope.md``.
-    Serialized events always carry ``data``.
+    Serialized events always carry ``data``. Version 1.0 has no evidence
+    fields; version 1.1 adds the optional, non-nullable ``evidence_source``
+    and ``evidence_observer`` (the latter only with ``independent``).
     """
 
     if schema_version not in _SCHEMA_FILES:
@@ -38,6 +47,29 @@ def audit_event_schema(schema_version: str = "1.0") -> dict[str, Any]:
     required: list[str] = schema["required"]
     if "data" not in required:
         required.append("data")
+    if schema_version == EVIDENCE_SCHEMA_VERSION:
+        properties["evidence_source"] = {
+            "description": "Producer's attested claim about where the event's evidence came from. Not verified.",
+            "enum": list(EVIDENCE_SOURCES),
+            "title": "Evidence Source",
+            "type": "string",
+        }
+        properties["evidence_observer"] = {
+            "description": "Optional name of the independent observer. Attested, not verified.",
+            "maxLength": MAX_EVIDENCE_OBSERVER_CHARS,
+            "minLength": 1,
+            "title": "Evidence Observer",
+            "type": "string",
+        }
+        schema["dependentSchemas"] = {
+            "evidence_observer": {
+                "properties": {"evidence_source": {"const": "independent"}},
+                "required": ["evidence_source"],
+            }
+        }
+    else:
+        for name in _EVIDENCE_FIELDS:
+            properties.pop(name, None)
     return schema
 
 
