@@ -17,6 +17,7 @@ All notable changes to AIAuditLog are documented here.
 - The exporter verifies the chain first and refuses a failing one. `--allow-unverified` exports anyway and marks the output itself: `aiauditlog.chain.verified = false` on the scope and on every record, and in the manifest. Each export writes a `.manifest.json` sidecar (`otlp-export-manifest.v1`). An export is a derived view, not evidence of the chain.
 - Add packaged JSON Schemas `otlp-logs-export-v1`, `otlp-traces-export-v1` and `otlp-export-manifest-v1`.
 - Add `jsonschema` to the `dev` extra (tests only; not a runtime dependency).
+- Track `tests/fixtures/**/*.jsonl` despite the repository-wide `*.jsonl` ignore rule.
 
 ## 0.2.0b2 - 2026-11-21
 
