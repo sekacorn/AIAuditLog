@@ -109,7 +109,6 @@
               "type": "number"
             },
             {
-              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
               "type": "string"
             },
             {
@@ -771,6 +770,7 @@
       "type": "string"
     },
     "schema_version": {
+      "const": "1.0",
       "default": "1.0",
       "title": "Schema Version",
       "type": "string"
@@ -797,7 +797,8 @@
     "recorded_time",
     "source",
     "actor",
-    "outcome"
+    "outcome",
+    "data"
   ],
   "title": "AuditEvent",
   "type": "object"

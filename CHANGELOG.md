@@ -4,6 +4,9 @@ All notable changes to AIAuditLog are documented here.
 
 ## Unreleased
 
+- Fix the published `audit-event-v1` JSON Schema: `schema_version` is now the constant `"1.0"` and `data` is required, matching `docs/event-envelope.md` and the library's own output. The Python model is unchanged and still fills in `data` when an input omits it.
+- Add `jsonschema` to the `dev` extra (tests only; not a runtime dependency).
+
 ## 0.2.0b2 - 2026-11-21
 
 - Bound privacy-profile reads to the configured byte limit plus one size-check byte before YAML parsing, with a regression test.
