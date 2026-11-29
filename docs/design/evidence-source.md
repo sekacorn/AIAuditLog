@@ -1,6 +1,6 @@
 # Design: `evidence_source` event field
 
-Status: **draft for owner review. No code has been written.**
+Status: **accepted by the owner (2026-11-29) and implemented on this branch.** The decisions are recorded in section 13.
 Target: an unreleased AIAuditLog version after 0.2.0b2 (number to be chosen by the owner).
 Branch: `docs/evidence-source-design`.
 
@@ -41,7 +41,7 @@ value as `unspecified` (section 5).
 - The packaged `audit-event-v1.schema.json` is generated from the model. It does
   not constrain `schema_version` to `"1.0"`, and it doesn't list `data` as
   required even though `docs/event-envelope.md` says it is. This is a
-  pre-existing gap and is reported separately in section 12, not fixed here.
+  pre-existing gap. Section 12 describes it; the owner chose to fix it in this work.
 
 ## 3. Definitions
 
@@ -63,8 +63,8 @@ Rules for choosing a value:
    claims, not how much AIAuditLog trusts it.
 2. **Relaying never raises the value.** A runtime that writes down what an
    independent monitor told it may say `independent` only if it copies the
-   monitor's observation unchanged and names the monitor in
-   `extensions["aiauditlog.evidence_observer"]` (D4). Otherwise it says `runtime`.
+   monitor's observation unchanged. It may name the monitor in the optional
+   `evidence_observer` field (D4). Otherwise it says `runtime`.
 3. **Unsure means leave it out.** A missing value is honest. A guessed value is
    not.
 
@@ -79,8 +79,10 @@ Rules for choosing a value:
   value from the shape of the input.
 - A producer must not write `independent` about its own actions (rule 2).
 - `aiaudit redact`, exports and the planned OTLP exporter keep the value as it
-  is. It isn't sensitive. They don't let it be hashed or masked by a profile; a
-  profile that targets it is rejected with a clear error (D5).
+  is. It isn't sensitive. A privacy profile whose redact, hash, mask, omit or
+  key-pattern rules match `evidence_source` is rejected with a clear error
+  (D5). The optional `evidence_observer` name *is* subject to redaction like
+  any other field. A redacted or omitted observer leaves the event valid.
 
 ## 5. Reading a missing value
 
@@ -91,8 +93,12 @@ Rules for choosing a value:
 - `unspecified` **can't be written**. The model and the 1.1 schema reject it.
   Leaving the field out is the only way to say it, so an event can't spell
   "unknown" two ways.
-- Explicit JSON `null` is **rejected** in 1.1. It would otherwise digest the same
-  as a missing field and give two byte forms for one meaning.
+- Explicit JSON `null` is **rejected** in JSON input. It would otherwise digest
+  the same as a missing field and give two byte forms for one meaning. The 1.1
+  schema is not nullable. Python input that passes `None` is treated as
+  missing, so `AuditEvent.model_validate(event.model_dump())` keeps working for
+  existing callers. Rejecting it there would break a public API.
+  Serialization never writes `null` for these fields.
 - `unspecified` is never treated as `runtime` or as any other value. Reports
   count it in its own bucket. A filter like `--evidence-source runtime` does not
   match it. A filter on `unspecified` must be asked for explicitly.
@@ -263,15 +269,22 @@ evaluated in-process.
 lists `data` as required. The Pydantic model is stricter than the published
 schema on the first point (it rejects anything but `"1.0"`), and it gives `data`
 a default on the second. A schema-only consumer would accept documents the
-library rejects. Recommend a separate small fix branch. Not changed here.
+library rejects. **Owner decision: fixed on this branch in its own commit** (section 13).
 
-## 13. Open decisions (owner)
+## 13. Decisions (owner, 2026-11-29)
 
-| ID | Decision | Options | Recommendation |
-|---|---|---|---|
-| D1 | Placement and version | A: top-level + schema 1.1. B: `extensions` key at 1.0. C: under `integrity`. | A. |
-| D2 | Granularity | (a) one value per event, weakest source wins; (b) also an optional per-field map (`evidence_sources: {"data.finish_reason": "model"}`). | (a) now. (b) only if producers ask for it, as a later minor version. |
-| D3 | Provider-reported usage and metadata | `runtime` (the runtime received structured API fields), or `model` (vendor-side, unconfirmed). | `runtime`. The definition says "on its own execution path". Docs add that it is the provider's report as received. |
-| D4 | Naming the observer for `independent` | (a) optional `extensions["aiauditlog.evidence_observer"]` string; (b) a typed `evidence_observer` field in 1.1; (c) nothing. | (b) if owner agrees to two new fields in 1.1, else (a). Never required: it's still a claim. |
-| D5 | Privacy profiles touching the field | Refuse, or allow masking or omission. | Refuse. Losing the value silently would read as `unspecified`. |
-| D6 | Write default | 1.0 unless set (as above), or always 1.1 after upgrade. | 1.0 unless set. Existing consumers keep working. |
+The owner accepted every recommended option, with these additions:
+
+| ID | Decision |
+|---|---|
+| D1 | Top-level field and schema `1.1`. |
+| D2 | One value per event; the weakest source wins. |
+| D3 | Provider-reported usage counts as `runtime`. |
+| D4 | A typed, optional `evidence_observer` field in 1.1: 1 to 256 printable characters, no surrounding whitespace, allowed only with `independent`. Redaction applies to the observer name, not to `evidence_source`. |
+| D5 | Profiles that target `evidence_source` are refused. |
+| D6 | Writers emit `1.0` unless an evidence field is set. |
+| Schema fix | Fixed in this work, as its own commit: the `1.0` schema pins `schema_version` to `"1.0"` and requires `data`. A new `audit-event-v1.1` file is added. The Python model still fills in `data` when an input omits it. |
+| Dev dependency | `jsonschema` was approved as a dev-only dependency. |
+| CHANGELOG | It states that readers at or below 0.2.0b2 cannot read 1.1 events. |
+
+Step 1 (re-checking facts against official sources) changed no decision here.
