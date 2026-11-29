@@ -1,6 +1,6 @@
 # Design: OTLP-JSON file exporter with GenAI semantic-convention mapping
 
-Status: **draft for owner review. No code has been written.**
+Status: **accepted by the owner (2026-11-29) and implemented on this branch** (`ai_audit_log.otlp`, `aiaudit export-otlp`). The decisions are in section 14, and the facts re-checked against the pinned sources are in section 13.
 Target: an unreleased AIAuditLog version after 0.2.0b2 (number to be chosen by the owner).
 Branch: `docs/otlp-genai-exporter-design`.
 
@@ -113,7 +113,7 @@ Each output line is one `LogsData` object:
 | `source.component` | resource `aiauditlog.source.component` | No semconv equivalent. |
 | (constant) | scope `name` = `ai_audit_log.otlp`, `version` = package version | |
 | (constant) | scope attrs `aiauditlog.otlp.mapping_version` = `otlp-genai.v1`, `aiauditlog.otlp.genai_semconv` = `semantic-conventions-genai@v0.1.0`, `aiauditlog.otlp.semconv` = `semantic-conventions@v1.45.0` | The pin travels with the data. |
-| (constant) | `schemaUrl` left empty | The GenAI repo's schema URL is still "TODO". Setting the core 1.45.0 URL would claim more than we map (D3). |
+| (constant) | `schemaUrl` left empty | The GenAI v0.1.0 `model/manifest.yaml` declares `https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev`, but that URL returned HTTP 404 when checked (2026-11-29), and the README's "Schema URL" section still says "TODO". Setting the core 1.45.0 URL would claim more than we map (D3). |
 
 ### 5.3 Envelope → LogRecord (every event type)
 
@@ -233,10 +233,12 @@ Each output line is one `LogsData` object:
 - The `aiauditlog.integrity.*` attributes are **references** back to the source
   stream, not proof. Anyone can write an OTLP file with those attributes.
 - **Verify before export, fail closed.** The exporter runs `ChainVerifier` on the
-  input first. If any issue is found it refuses and exits non-zero. With
-  `--allow-unverified` it exports anyway, sets
-  `aiauditlog.chain.verified = false` on every record and records the issue codes
-  in the manifest. The default is to refuse.
+  input first. If any issue is found it refuses, writes nothing and exits
+  non-zero. With `--allow-unverified` it exports anyway and **marks the output
+  itself**: `aiauditlog.chain.verified = false` on the instrumentation scope of
+  every line and on every record, and the issue codes in the manifest. A
+  verified export carries `aiauditlog.chain.verified = true` in the same places.
+  The default is to refuse.
 - **Rotated files** are separate chains. Each input file is verified and
   exported on its own. The exporter never concatenates chains.
 - **Manifest sidecar** `<output>.manifest.json` (format `otlp-export-manifest.v1`)
@@ -281,7 +283,12 @@ Each output line is one `LogsData` object:
 6. **Content is never exported:** excerpts, summaries, arguments, results and
    message bodies. There is no flag to turn it on in v1.
 7. **Paths and URLs.** Output must be a local path, and the exporter rejects
-   URL-shaped values. The manifest records only the input file's basename, never
+   URL-shaped values. Every exported string value that looks like a URL has its
+   userinfo, query string and fragment removed. Profiles match key names, not
+   values, so a token in a query string would otherwise get through; a fixture
+   caught this during implementation. The attribute key is listed in
+   `aiauditlog.url_sanitized_keys`. Masked values are listed in
+   `aiauditlog.masked_keys`. The manifest records only the input file's basename, never
    a local absolute path.
 
 ## 9. Versioning
@@ -363,31 +370,35 @@ Fixtures (`tests/fixtures/otlp/`), each an input JSONL with golden outputs:
   is claimed.
 - Ruff, Ruff format, strict mypy and Bandit pass. No test is weakened.
 
-## 13. Facts not verified in this pass
+## 13. Facts re-checked against official sources (2026-11-29)
 
-- `deployment.environment.name`, `service.instance.id` and
-  `http.response.status_code` in semconv v1.45.0: names from memory, not
-  re-checked.
-- `LogRecord.eventName` in `opentelemetry-proto` v1.11.1: not re-checked.
-- `retrieval` as a well-known `gen_ai.operation.name` value in GenAI v0.1.0:
-  confirmed only in the older core registry.
-- The year on the GenAI `v0.1.0` release (the page shows "21 Nov") and the core
-  `v1.45.0` release ("02 Nov"): presumed 2026.
-- Whether an official OTLP/JSON JSON Schema exists: none found, but not searched
-  exhaustively.
-- Severity number values (9, 10, 13, 17): from memory of the logs data model.
+None of these results changed a decision.
 
-Check each of these against the pinned sources before writing code.
+| Item | Result | Source |
+|---|---|---|
+| `deployment.environment.name`, `service.instance.id`, `service.name`, `service.version` in semconv v1.45.0 | Present. The `service.*` attributes are `stable`, and `deployment.environment.name` is `development`, with stable well-known values. | `semantic-conventions` tag v1.45.0, `model/deployment/registry.yaml` and `model/service/registry.yaml` |
+| `http.response.status_code`; `error.type` value `_OTHER` | Present; `error.type` is `stable`, and `_OTHER` is its stable fallback value. | v1.45.0, `model/http/registry.yaml` and `model/error/registry.yaml` |
+| `LogRecord.event_name` in opentelemetry-proto v1.11.1 | Present (field 12, "[Since v1.5.0]"). Its presence marks a log record as an event. | `opentelemetry/proto/logs/v1/logs.proto` at tag v1.11.1 |
+| Severity numbers 9, 10, 13, 17 | `SEVERITY_NUMBER_INFO = 9`, `INFO2 = 10`, `WARN = 13`, `ERROR = 17`. | the same `logs.proto` |
+| Span kinds and status codes (option C) | `SPAN_KIND_INTERNAL = 1`, `SPAN_KIND_CLIENT = 3`, `STATUS_CODE_UNSET = 0`, `STATUS_CODE_OK = 1`, `STATUS_CODE_ERROR = 2`. | `opentelemetry/proto/trace/v1/trace.proto` at tag v1.11.1 |
+| `retrieval` as a `gen_ai.operation.name` value in GenAI v0.1.0 | Present, alongside `chat`, `generate_content`, `text_completion`, `embeddings`, `create_agent`, `invoke_agent`, `execute_tool` and others. | `semantic-conventions-genai` tag v0.1.0, `model/gen-ai/registry.yaml` |
+| Every `gen_ai.*` name used in section 5 | Present in that registry, including `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_write.input_tokens`. | the same file |
+| Release dates | GenAI v0.1.0 published 2026-11-21T00:29:01Z. semconv v1.45.0 published 2026-11-02T16:11:42Z. opentelemetry-proto v1.11.1 published 2026-09-29T08:46:40Z. | GitHub releases API |
+| GenAI schema URL | The manifest declares a `-dev` URL that returns 404. The README says "TODO". D3 stays "empty". | `model/manifest.yaml`, README, HTTP check |
+| Official OTLP/JSON JSON Schema | None in the opentelemetry-proto v1.11.1 tree, which holds only `.proto` files and `examples/*.json`. We ship schemas for the subset we emit. | the git tree of tag v1.11.1 |
 
-## 14. Open decisions (owner)
+## 14. Decisions (owner, 2026-11-29)
 
-| ID | Decision | Options | Recommendation |
-|---|---|---|---|
-| D1 | Semconv pin | (a) GenAI repo v0.1.0 + semconv 1.45.0: current, but the repo has a single release; (b) core semconv v1.41.0: older, deprecated in place since 1.42.0. | (a), with a mapping version bump on every re-pin. |
-| D2 | Signal | A logs, B spans, C logs + opt-in derived spans. | C, logs first. |
-| D3 | `schemaUrl` | Empty, or the core 1.45.0 URL. | Empty. Keep the pin in scope attributes. |
-| D4 | Severity from outcome | The table in 5.3, or always INFO. | The table. It's only a display hint. |
-| D5 | `gen_ai.operation.name` for model calls | (a) leave out; (b) add an optional `operation_name` field to `ModelInvocationPayload` (extra keys are already allowed, but this would document a new field); (c) guess `chat`. | (a) now, and consider (b) as a separate schema change. Never (c). |
-| D6 | `cached_tokens` | Own namespace, or `gen_ai.usage.cache_read.input_tokens`. | Own namespace until the audit field's meaning is pinned down. |
-| D7 | Schema validation in tests | Add `jsonschema` to the `dev` extra (not runtime), or a hand-written checker. | Add `jsonschema>=4.18` to `dev`, as the suite does. |
-| D8 | CLI shape | A new `aiaudit export-otlp` command, or `aiaudit export --format otlp-json`. | A new command. It has different options (privacy, signal, allow-unverified) and refuses unverified chains, unlike `export`. |
+The owner accepted every recommended option.
+
+| ID | Decision |
+|---|---|
+| D1 | Pin GenAI v0.1.0 and semconv v1.45.0. Every re-pin bumps the mapping version. |
+| D2 | Logs by default; derived spans opt-in with `--signal traces`. Both landed together on this branch, not as two checkpoints. |
+| D3 | `schemaUrl` empty (rationale updated in 5.2). |
+| D4 | The severity table in 5.3. |
+| D5 | `gen_ai.operation.name` is left out for model calls. |
+| D6 | `cached_tokens` stays under `aiauditlog.model.cached_tokens`. |
+| D7 | `jsonschema` added to the `dev` extra only (approved). |
+| D8 | A new `aiaudit export-otlp` command. |
+| Addition | With `--allow-unverified`, the output itself is marked unverified (section 7). |
