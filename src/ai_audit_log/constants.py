@@ -1,6 +1,9 @@
 """Project constants and built-in vocabularies."""
 
 SCHEMA_VERSION = "1.0"
+"""Default event schema version written by this package."""
+CHECKPOINT_SCHEMA_VERSION = "1.0"
+"""Checkpoint document version; versioned separately from events."""
 PACKAGE_VERSION = "0.2.0b2"
 DIGEST_ALGORITHM = "sha256"
 CHAIN_ALGORITHM = "aiauditlog-sha256-chain-v1"
