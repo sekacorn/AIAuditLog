@@ -8,7 +8,8 @@
   <a href="README.es.md">Español</a> ·
   <a href="README.pt-BR.md">Português (Brasil)</a> ·
   <a href="README.fr.md">Français</a> ·
-  <a href="README.de.md">Deutsch</a>
+  <a href="README.de.md">Deutsch</a> ·
+  <a href="README.ar.md">العربية</a>
 </p>
 
 **AI のモデル、エージェント、ツール、ポリシーのための、ポータブルでプライバシーに配慮した改ざん検知可能な監査証拠。**

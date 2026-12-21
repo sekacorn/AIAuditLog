@@ -8,7 +8,8 @@
   <strong>Español</strong> ·
   <a href="README.pt-BR.md">Português (Brasil)</a> ·
   <a href="README.fr.md">Français</a> ·
-  <a href="README.de.md">Deutsch</a>
+  <a href="README.de.md">Deutsch</a> ·
+  <a href="README.ar.md">العربية</a>
 </p>
 
 **Evidencia de auditoría portable, respetuosa con la privacidad y con evidencia de manipulación para modelos, agentes, herramientas y políticas de IA.**
